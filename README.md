@@ -29,6 +29,11 @@ These are deliberately constructed examples. Passing all six checks gives eviden
 
 ## Compare your own solutions
 
+**Windows shortcut** — Start Docker Desktop, then double-click **Evaluate.cmd**. Choose a preset or **+ Custom problem**. Enter a prompt and 1–12 JSON rows of [label, input, expected]. Replace the two example functions and click **Run comparison**. The report includes source fingerprints, failed cases, per-case wall time and the winner by pass count. Ties have a null winner.
+
+See [the guided walkthrough](WALKTHROUGH.md) for a model comparison exercise, code tour and interpretation tips.
+
+
 Start Docker Desktop with Linux containers. Stop the demo server. In PowerShell, from this directory after the initial installation, run
 
 ```powershell
