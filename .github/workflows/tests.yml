@@ -22,3 +22,13 @@ jobs:
           trap 'kill $!' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/ -o /dev/null
           python browser_check.py
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Exercise launcher on Windows
+        shell: cmd
+        run: call Start.cmd check

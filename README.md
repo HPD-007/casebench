@@ -6,7 +6,7 @@ Compare two Python solutions to the same problem. Inspect failing inputs, expect
 
 ## Try it on Windows
 
-Install Python 3.12 with the Python launcher. Extract the entire folder and double-click **Start.cmd**. Open http://127.0.0.1:8000 and click **Run comparison**. Refresh if the browser opens before the server starts. Stop with Ctrl+C.
+Use Python 3.11 through 3.14 with the Python launcher. Extract the entire folder and double-click **Start.cmd**. Open http://127.0.0.1:8000 and click **Run comparison**. Refresh if the browser opens before the server starts. Stop with Ctrl+C.
 
 Or use a Python 3.12 virtual environment on any platform.
 
