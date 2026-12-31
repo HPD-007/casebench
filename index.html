@@ -186,6 +186,30 @@
       <p id="prompt"></p>
       <small id="note"></small>
     </section>
+    <section hidden id="custom">
+      <label
+        >Problem name
+        <input id="title" maxlength="80" value="Sum positive numbers"
+      /></label>
+      <p>
+        <label
+          >Task
+          <input
+            id="task"
+            style="width: 100%"
+            value="Return the sum of positive numbers in a list."
+        /></label>
+      </p>
+      <label
+        >Test cases · JSON rows of [label, input, expected output]
+        <textarea id="cases" spellcheck="false">
+[
+  ["Mixed", [-2,3,4], 7],
+  ["Negative", [-1], 0],
+  ["Empty", [], 0]
+]</textarea>
+      </label>
+    </section>
     <div class="grid">
       <article>
         <div class="pad row"><b>Solution A</b><strong id="a"></strong></div>
@@ -212,6 +236,7 @@
         <b id="summary" aria-live="polite"></b
         ><button id="download">Export JSON ↓</button>
       </div>
+      <div id="findings" class="pad"></div>
       <div style="overflow: auto">
         <table>
           <thead>
@@ -241,7 +266,15 @@
       }
       function loadSuite() {
         reset();
-        const s = config.suites[el("suite").selectedIndex];
+        const chosen = config.suites[el("suite").selectedIndex];
+        el("custom").hidden = !!chosen;
+        const s = chosen || {
+          prompt: "Enter a task, up to 12 tests and two Python solutions.",
+          samples: [
+            "def solve(nums):\n    return sum(nums)",
+            "def solve(nums):\n    return sum(x for x in nums if x > 0)",
+          ],
+        };
         el("prompt").textContent = s.prompt;
         [el("left").value, el("right").value] = s.samples;
       }
@@ -276,14 +309,24 @@
         const [a, b] = r.scores;
         el("a").textContent = a + " / " + r.total + " passed";
         el("b").textContent = b + " / " + r.total + " passed";
-        el("summary").textContent =
-          a === b
-            ? "Equal pass counts"
-            : "Solution " +
-              (a > b ? "A" : "B") +
-              " passed " +
-              Math.abs(a - b) +
-              " more case(s)";
+        el("summary").textContent = r.winner
+          ? "Solution " +
+            r.winner +
+            " leads by " +
+            Math.abs(a - b) +
+            " of " +
+            r.total +
+            " tests"
+          : "Tie · " + a + " of " + r.total + " tests passed each";
+        el("findings").textContent = r.failures
+          .map(
+            (f, i) =>
+              "Solution " +
+              "AB"[i] +
+              " missed " +
+              (f.length ? f.join(", ") : "no cases"),
+          )
+          .join(" · ");
         const body = document.querySelector("tbody");
         body.replaceChildren();
         for (const c of r.cases) {
@@ -304,11 +347,27 @@
       }
       el("go").onclick = async () => {
         reset();
-        const controls = ["suite", "go", "left", "right"].map(el);
+        const controls = [
+          "suite",
+          "go",
+          "left",
+          "right",
+          "title",
+          "task",
+          "cases",
+        ].map(el);
         controls.forEach((c) => (c.disabled = true));
         el("go").textContent = "Running…";
         try {
           const payload = { suite: el("suite").selectedIndex };
+          if (!el("custom").hidden) {
+            delete payload.suite;
+            payload.problem = {
+              name: el("title").value,
+              prompt: el("task").value,
+              cases: JSON.parse(el("cases").value),
+            };
+          }
           if (config.docker)
             payload.sources = [el("left").value, el("right").value];
           const res = await fetch("/api/compare", {
@@ -317,7 +376,12 @@
             body: JSON.stringify(payload),
           });
           const r = await res.json();
-          if (!res.ok) throw Error(r.detail);
+          if (!res.ok)
+            throw Error(
+              Array.isArray(r.detail)
+                ? r.detail.map((d) => d.msg).join(", ")
+                : r.detail,
+            );
           show(r);
           await refresh();
         } catch (e) {
@@ -344,6 +408,8 @@
           ? "Edit both solve functions below. Each case runs in a separate container."
           : "Read-only examples. Enable Docker mode to paste your own solutions.";
         for (const s of config.suites) el("suite").add(new Option(s.name));
+        if (config.docker) el("suite").add(new Option("+ Custom problem"));
+        el("custom").oninput = reset;
         el("left").readOnly = el("right").readOnly = !config.docker;
         loadSuite();
         await refresh();

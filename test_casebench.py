@@ -32,7 +32,9 @@ class EvaluationTests(unittest.TestCase):
     def test_duplicate(self):
         case = self.run_case().json()["cases"][1]
         self.assertEqual(case["expected"], 3)
-        self.assertEqual(case["results"][0], {"value": 9, "passed": False})
+        self.assertEqual(case["results"][0]["value"], 9)
+        self.assertFalse(case["results"][0]["passed"])
+        self.assertGreaterEqual(case["results"][0]["wall_ms"], 0)
 
     def test_invalid(self):
         for suite in (-1, 3, True, "0"):
@@ -76,3 +78,18 @@ class EvaluationTests(unittest.TestCase):
             response = self.run_case(sources=engine.SUITES[0]["samples"])
             self.assertEqual(response.json()["scores"], [4, 6])
         self.assertEqual(engine.execute("while True: pass", [])["error"], "Time limit")
+
+    def test_custom_validation(self):
+        problem = dict(name="Count", prompt="Return length", cases=[["Empty", [], 0]])
+        self.assertEqual(self.run_case(problem=problem).status_code, 422)
+        self.assertEqual(self.run_case(problem=problem, sources=["x","y"]).status_code, 403)
+        problem["cases"] *= 2
+        self.assertEqual(self.run_case(problem=problem, sources=["x","y"]).status_code, 422)
+
+    def test_tie_and_identity(self):
+        with patch.object(app, "CUSTOM", True), patch("engine.execute", return_value={"value": 0}):
+            result = self.run_case(problem=dict(name="Count", prompt="Return length",
+                cases=[["Empty", [], 0]]), sources=["x","x"]).json()
+        self.assertIsNone(result["winner"])
+        self.assertEqual(result["source_ids"][0], result["source_ids"][1])
+        self.assertEqual(result["scores"], [1, 1])

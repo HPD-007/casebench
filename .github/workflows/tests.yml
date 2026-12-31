@@ -14,3 +14,11 @@ jobs:
       - run: python -m pip install -r requirements.txt
       - run: docker build -t casebench-worker:local .
       - run: TEST_DOCKER=1 python -m unittest -v
+      - name: Verify browser submission, Docker grading, export and history
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+          CASEBENCH_DOCKER=1 python -m uvicorn app:app &
+          trap 'kill $!' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/ -o /dev/null
+          python browser_check.py

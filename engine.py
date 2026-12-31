@@ -2,6 +2,8 @@ import json
 import subprocess
 import threading
 import uuid
+import hashlib
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -67,17 +69,24 @@ def trusted(source, data):
     return {"value": scope["solve"](data)}
 
 
-def compare(suite_id, sources=None):
-    suite = SUITES[suite_id]
+def compare(suite_id, sources=None, problem=None):
+    suite = problem or SUITES[suite_id]
+    candidates = suite["samples"] if sources is None else sources
     demo = sources is None
     rows, scores = [], [0, 0]
     for label, data, expected in suite["cases"]:
         results = []
-        for i, source in enumerate(suite["samples"] if demo else sources):
+        for i, source in enumerate(candidates):
+            start = time.perf_counter()
             result = (trusted if demo else execute)(source, data)
+            result["wall_ms"] = round((time.perf_counter() - start) * 1000, 3)
             passed = "value" in result and json.dumps(result["value"]) == json.dumps(expected)
             scores[i] += int(passed)
             results.append(dict(result, passed=passed))
         rows.append(dict(label=label, input=data, expected=expected, results=results))
-    return dict(suite=suite["name"], mode="demo" if demo else "docker",
+    failures = [[row["label"] for row in rows if not row["results"][i]["passed"]]
+                for i in range(2)]
+    return dict(suite=suite["name"], prompt=suite["prompt"], failures=failures,
+                source_ids=[hashlib.sha256(s.encode()).hexdigest() for s in candidates],
+                winner=None if scores[0] == scores[1] else "AB"[scores[1] > scores[0]], mode="demo" if demo else "docker",
                 scores=scores, total=len(rows), cases=rows)
