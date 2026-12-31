@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>Casebench · Python evaluations</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f5f6f9;
+      color: #172340;
+      font: 15px system-ui;
+    }
+    main,
+    header {
+      max-width: 1080px;
+      margin: auto;
+      padding: 20px 24px;
+    }
+    header,
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      font-weight: 750;
+      font-size: 21px;
+    }
+    header b {
+      background: #493ced;
+      padding: 4px 8px;
+      border-radius: 8px;
+      color: white;
+    }
+    nav {
+      border-bottom: 1px solid #dde1ec;
+      background: white;
+    }
+    a {
+      color: #483bcb;
+      font-size: 14px;
+    }
+    h1 {
+      font-size: 32px;
+      letter-spacing: -1px;
+      margin: 8px 0;
+    }
+    p,
+    small {
+      color: #56617a;
+    }
+    section,
+    article {
+      background: white;
+      border: 1px solid #dde1ec;
+      border-radius: 14px;
+      margin: 14px 0;
+      overflow: hidden;
+    }
+    section,
+    .pad {
+      padding: 18px;
+    }
+    button,
+    select {
+      border: 1px solid #d4d8e6;
+      border-radius: 8px;
+      padding: 10px;
+      font: inherit;
+      background: white;
+      color: inherit;
+      cursor: pointer;
+      max-width: 100%;
+    }
+    button:disabled {
+      opacity: 0.55;
+    }
+    #go {
+      background: #493ced;
+      color: white;
+      font-weight: 650;
+      padding: 11px 20px;
+      border: none;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    textarea {
+      display: block;
+      resize: vertical;
+      width: 100%;
+      background: #16223a;
+      color: #e0ebff;
+      border: 0;
+      padding: 18px;
+      min-height: 188px;
+      font: 14px/1.6 monospace;
+      white-space: pre;
+      overflow: auto;
+      tab-size: 4;
+    }
+    strong {
+      color: #5140ca;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      text-align: left;
+      white-space: nowrap;
+    }
+    td,
+    th {
+      padding: 13px 16px;
+      border-top: 1px solid #e5e7ef;
+      font: 14px monospace;
+    }
+    th,
+    td:first-child {
+      font: 600 14px system-ui;
+    }
+    th {
+      background: #f6f7fb;
+      color: #606b83;
+    }
+    td {
+      max-width: 280px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .pass {
+      color: #067251;
+    }
+    .fail,
+    #error {
+      color: #b02f21;
+    }
+    #status {
+      font-size: 13px;
+      color: #37625c;
+    }
+    #recent {
+      width: 100%;
+    }
+    #note {
+      margin-bottom: 0;
+    }
+    @media (max-width: 700px) {
+      .grid {
+        grid-template-columns: 1fr;
+        gap: 0;
+      }
+      main {
+        padding: 12px;
+      }
+      h1 {
+        font-size: 26px;
+      }
+    }
+  </style>
+  <nav>
+    <header>
+      <span><b>∕∕</b> Casebench</span><span id="status"></span
+      ><a href="/docs">API docs ↗</a>
+    </header>
+  </nav>
+  <main>
+    <h1>Compare Python solutions</h1>
+    <p>
+      Test two implementations against the same inputs and inspect where they
+      disagree.
+    </p>
+    <section>
+      <div class="row">
+        <select aria-label="Benchmark" id="suite"></select
+        ><button id="go">▶ Run comparison</button>
+      </div>
+      <p id="prompt"></p>
+      <small id="note"></small>
+    </section>
+    <div class="grid">
+      <article>
+        <div class="pad row"><b>Solution A</b><strong id="a"></strong></div>
+        <textarea
+          aria-label="Solution A"
+          spellcheck="false"
+          id="left"
+          readonly
+        ></textarea>
+      </article>
+      <article>
+        <div class="pad row"><b>Solution B</b><strong id="b"></strong></div>
+        <textarea
+          aria-label="Solution B"
+          spellcheck="false"
+          id="right"
+          readonly
+        ></textarea>
+      </article>
+    </div>
+    <div id="error" role="alert"></div>
+    <article id="report" hidden>
+      <div class="pad row">
+        <b id="summary" aria-live="polite"></b
+        ><button id="download">Export JSON ↓</button>
+      </div>
+      <div style="overflow: auto">
+        <table>
+          <thead>
+            <tr>
+              <th>Case</th>
+              <th>Input</th>
+              <th>Expected</th>
+              <th>Solution A</th>
+              <th>Solution B</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </article>
+    <section>
+      <b>Recent runs</b>
+      <p>Choose a previous report to download it. Source code is excluded.</p>
+      <select aria-label="Report history" id="recent"></select>
+    </section>
+    <script>
+      const el = (id) => document.getElementById(id);
+      let config, report, historyList;
+      function reset() {
+        el("report").hidden = true;
+        for (const id of ["a", "b", "error"]) el(id).textContent = "";
+      }
+      function loadSuite() {
+        reset();
+        const s = config.suites[el("suite").selectedIndex];
+        el("prompt").textContent = s.prompt;
+        [el("left").value, el("right").value] = s.samples;
+      }
+      function save(data) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify(data, null, 2)], {
+            type: "application/json",
+          }),
+        );
+        a.download = "casebench.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      }
+      async function refresh() {
+        historyList = await (await fetch("/api/history")).json();
+        el("recent").replaceChildren(new Option("Select a run…"));
+        for (const h of historyList)
+          el("recent").add(
+            new Option(
+              new Date(h.created).toLocaleString() +
+                " · " +
+                h.suite +
+                " · " +
+                h.scores.join(" vs "),
+            ),
+          );
+      }
+      function show(r) {
+        report = r;
+        el("report").hidden = false;
+        const [a, b] = r.scores;
+        el("a").textContent = a + " / " + r.total + " passed";
+        el("b").textContent = b + " / " + r.total + " passed";
+        el("summary").textContent =
+          a === b
+            ? "Equal pass counts"
+            : "Solution " +
+              (a > b ? "A" : "B") +
+              " passed " +
+              Math.abs(a - b) +
+              " more case(s)";
+        const body = document.querySelector("tbody");
+        body.replaceChildren();
+        for (const c of r.cases) {
+          const row = body.insertRow();
+          for (const text of [
+            c.label,
+            JSON.stringify(c.input),
+            JSON.stringify(c.expected),
+          ])
+            row.insertCell().textContent = text;
+          for (const v of c.results) {
+            const cell = row.insertCell();
+            cell.className = v.passed ? "pass" : "fail";
+            cell.textContent =
+              (v.passed ? "✓ " : "✗ ") + (v.error ?? JSON.stringify(v.value));
+          }
+        }
+      }
+      el("go").onclick = async () => {
+        reset();
+        const controls = ["suite", "go", "left", "right"].map(el);
+        controls.forEach((c) => (c.disabled = true));
+        el("go").textContent = "Running…";
+        try {
+          const payload = { suite: el("suite").selectedIndex };
+          if (config.docker)
+            payload.sources = [el("left").value, el("right").value];
+          const res = await fetch("/api/compare", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const r = await res.json();
+          if (!res.ok) throw Error(r.detail);
+          show(r);
+          await refresh();
+        } catch (e) {
+          el("error").textContent = e.message;
+        } finally {
+          controls.forEach((c) => (c.disabled = false));
+          el("go").textContent = "▶ Run comparison";
+        }
+      };
+      el("suite").onchange = loadSuite;
+      el("left").oninput = el("right").oninput = reset;
+      el("download").onclick = () => save(report);
+      el("recent").onchange = (e) => {
+        if (e.target.selectedIndex)
+          save(historyList[e.target.selectedIndex - 1]);
+        e.target.selectedIndex = 0;
+      };
+      async function init() {
+        config = await (await fetch("/api/suites")).json();
+        el("status").textContent = config.docker
+          ? "Docker · Python 3.12"
+          : "Demo · Built-in samples";
+        el("note").textContent = config.docker
+          ? "Edit both solve functions below. Each case runs in a separate container."
+          : "Read-only examples. Enable Docker mode to paste your own solutions.";
+        for (const s of config.suites) el("suite").add(new Option(s.name));
+        el("left").readOnly = el("right").readOnly = !config.docker;
+        loadSuite();
+        await refresh();
+      }
+      init().catch((e) => (el("error").textContent = e.message));
+    </script>
+  </main>
+</html>

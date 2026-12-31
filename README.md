@@ -1,2 +1,59 @@
-# casebench
-Evaluate two Python solutions against shared test cases with FastAPI, Docker workers and downloadable comparison reports.
+# Casebench
+
+Compare two Python solutions to the same problem. Inspect failing inputs, expected outputs and exceptions, then export the comparison as JSON. Paste code from a model or your own editor in Docker mode. No model API key is needed.
+
+![Casebench showing two implementations of second distinct largest](preview.png)
+
+## Try it on Windows
+
+Install Python 3.12 with the Python launcher. Extract the entire folder and double-click **Start.cmd**. Open http://127.0.0.1:8000 and click **Run comparison**. Refresh if the browser opens before the server starts. Stop with Ctrl+C.
+
+Or use a Python 3.12 virtual environment on any platform.
+
+```sh
+python -m pip install -r requirements.txt
+python -m uvicorn app:app --host 127.0.0.1
+```
+
+## A reproducible failure
+
+For [9, 9, 3], sorting and taking the penultimate item returns 9. The specification requires distinct values, so the answer is 3. Removing duplicates first also fixes the all-equal case. Both versions still sort the data.
+
+| Built-in suite | A passed | B passed | What A misses |
+| --- | ---: | ---: | --- |
+| Second distinct largest | 4/6 | 6/6 | Repeated maximum and all equal |
+| Merge time slots | 4/6 | 6/6 | Touching intervals and containment |
+| First unique character | 4/6 | 6/6 | Repeated prefix and paired characters |
+
+These are deliberately constructed examples. Passing all six checks gives evidence for those inputs only. The scores do not measure general model quality, runtime efficiency or code readability.
+
+## Compare your own solutions
+
+Start Docker Desktop with Linux containers. Stop the demo server. In PowerShell, from this directory after the initial installation, run
+
+```powershell
+docker build -t casebench-worker:local .
+$env:CASEBENCH_DOCKER="1"
+.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1
+```
+
+On Linux or macOS use the same Docker build and run `CASEBENCH_DOCKER=1 python -m uvicorn app:app`. Each editor must define a Python function named solve that takes one argument and returns a JSON-compatible value. Use the standard library only. Each submission is limited to 4,000 characters.
+
+## Design and limits
+
+- FastAPI serves the interface. Demo mode executes only repository-owned examples from suites.json. Treat edits to this file as executable code. Never insert unreviewed code there.
+- Docker mode starts a fresh worker per input with no network, no host mounts, a read-only filesystem, a non-root user, a five-second execution timeout and resource limits. Output is limited. Docker failures never trigger local execution of user submissions.
+- The host compares serialized JSON against fixed expectations. Types and list order matter. Each case carries one point. Exceptions fail the case. The ten most recent reports persist in local SQLite without source text. Returned values may contain sensitive data.
+- Use only locally with code you have reviewed. Containers alone cannot guarantee isolation from hostile code. This single-user tool has no authentication, adversarial grading protection or public hosting support. Do not expose it to the internet.
+
+## API and tests
+
+Open /docs for the interactive API. GET /api/suites returns the examples. POST /api/compare accepts {"suite":0} for a demo or an additional "sources" array of two strings in Docker mode. GET /api/history returns recent reports.
+
+```sh
+python -m unittest -v
+# After building the worker, on Linux or macOS
+TEST_DOCKER=1 python -m unittest -v
+```
+
+GitHub Actions builds the image and exercises the container path including a timeout. To extend the benchmarks, add a reviewed entry to suites.json with two samples and triples of case label, input and expected result. Add a regression test for the new behavior.
