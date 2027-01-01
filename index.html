@@ -609,7 +609,7 @@
         };
         async function init() {
           config = await (await fetch("/api/suites")).json();
-          if(!config.docker)config.suites=config.suites.filter(s=>!s.saved_id);
+          if (!config.docker) config.suites = config.suites.filter(s => !s.saved_id);
           el("status").textContent = config.docker
             ? "Docker · Python 3.12"
             : "Demo · Built-in samples";
@@ -625,6 +625,7 @@
               theme: "material-darker",
               mode: "python",
               lineNumbers: true,
+              lineWrapping: true,
               indentUnit: 4,
               readOnly: !config.docker,
               extraKeys: { Tab: (cm) => cm.execCommand("insertSoftTab") },
