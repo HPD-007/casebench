@@ -1,0 +1,74 @@
+<!doctype html><meta charset="utf-8" />
+<script>
+  function start() {
+    self.onmessage = async ({ data }) => {
+      try {
+        const base = "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/";
+        importScripts(base + "pyodide.js");
+        const py = await loadPyodide({
+          indexURL: base,
+          stdout: () => {},
+          stderr: () => {},
+        });
+        postMessage({ ready: true });
+        py.globals.set("payload", JSON.stringify(data));
+        const result = py.runPython(`
+import json, copy, contextlib
+spec=json.loads(payload)
+rows=[]
+scope={}
+def evaluate():
+    try:
+        exec(spec["code"],scope)
+        solve=scope["solve"]
+    except BaseException as e:
+        return [{"error":type(e).__name__+": "+str(e)[:200],"pass":False} for _ in spec["cases"]]
+    for _,x,want in spec["cases"]:
+        try:
+            out=solve(copy.deepcopy(x))
+            actual=json.dumps(out,allow_nan=False,sort_keys=True)
+            rows.append({"actual":actual[:300],"pass":actual==json.dumps(want,sort_keys=True)})
+        except BaseException as e:
+            rows.append({"error":type(e).__name__+": "+str(e)[:200],"pass":False})
+    return rows
+with contextlib.redirect_stdout(None),contextlib.redirect_stderr(None):
+    result=json.dumps(evaluate())
+result
+`);
+        postMessage({ rows: JSON.parse(result) });
+      } catch (e) {
+        postMessage({ error: String(e).slice(0, 350) });
+      }
+    };
+  }
+  const url = URL.createObjectURL(
+    new Blob(["(" + start.toString() + ")()"], { type: "text/javascript" }),
+  );
+  onmessage = (e) => {
+    if (e.source !== parent || !e.ports.length) return;
+    const port = e.ports[0],
+      worker = new Worker(url);
+    let timer = setTimeout(
+      () =>
+        finish({ error: "Python download timed out. Check your connection." }),
+      60000,
+    );
+    function finish(data) {
+      clearTimeout(timer);
+      worker.terminate();
+      port.postMessage(data);
+      port.close();
+    }
+    worker.onerror = () => finish({ error: "Python worker failed to load." });
+    worker.onmessage = ({ data }) => {
+      if (data.ready) {
+        clearTimeout(timer);
+        timer = setTimeout(
+          () => finish({ error: "Execution exceeded 4 seconds." }),
+          4000,
+        );
+      } else finish(data);
+    };
+    worker.postMessage(e.data);
+  };
+</script>

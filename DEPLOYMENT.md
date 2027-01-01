@@ -1,6 +1,6 @@
-# Casebench V4 · Hosted deployment
+# Casebench V5 · Hosted deployment
 
-V4 supports a free-tier hosted demo and invitation-only private report workspaces. In hosted mode the server executes only bundled reference and baseline samples. Uploaded code never reaches the Docker runner, even if the Docker flag is set. Local Evaluate.cmd still supports one to six editable candidates and practice tracking.
+V5 supports a free-tier hosted demo and invitation-only private report workspaces. In hosted mode the server executes only bundled reference and baseline samples. Uploaded code never reaches the Docker runner, even if the Docker flag is set. Local Evaluate.cmd still supports one to six editable candidates and practice tracking.
 
 ## Architecture
 
@@ -23,7 +23,7 @@ V4 supports a free-tier hosted demo and invitation-only private report workspace
 
 ## Operating constraints
 
-No paid instances, storage or APIs are required for this stage. Free instances may sleep, have quotas and be subject to provider changes. No guarantee of availability or free quota. A free Render filesystem is ephemeral, so persistent hosted account data requires PostgreSQL. Local progress and hosted progress are distinct; no automatic transfer of local history or existing passwords. Private cloud practice will become meaningful when a browser-based evaluator is integrated in a later phase. Hosted comparisons do not award practice credit. No password reset or email delivery is enabled in V4; keep your password in a password manager.
+No paid instances, storage or APIs are required for this stage. Free instances may sleep, have quotas and be subject to provider changes. No guarantee of availability or free quota. A free Render filesystem is ephemeral, so persistent hosted account data requires PostgreSQL. Local progress and hosted progress are distinct; no automatic transfer of local history or existing passwords. The browser lab runs in isolated workers and exports results locally. See README for optional AI configuration. Hosted comparisons do not award practice credit. No password reset or email delivery is enabled in V5; keep your password in a password manager.
 
 Do not enable cloud Docker access or expose local Evaluate.cmd directly. Runtime is one process, and rate limiting is process-local. Before making a production service with public registrations, add distributed rate limiting, managed identity/recovery, monitoring and an independent security review.
 

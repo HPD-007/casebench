@@ -165,6 +165,7 @@
         font-size: 26px;
       }
     }
+    #lab{background:white;border:1px solid #d4d8e6;padding:16px;border-radius:12px;margin:14px 0;overflow-wrap:anywhere} #lab summary{font-weight:650;color:#493ced;cursor:pointer} #lab label,#lab details,#output{display:block;margin-top:14px} #lab textarea{border-radius:8px;margin:7px 0 14px;white-space:pre-wrap;min-width:0} #lab #question{min-height:76px;background:#f4f5fb;color:#16223a} #lab #execute{background:#493ced;color:white} #lab label{min-width:0} #lab details:not([open])>*:not(summary){display:none} @media(max-width:750px){#lab .grid{grid-template-columns:1fr}}
   </style>
   <link href="/editor.css" rel="stylesheet" />
   <script src="/editor.js"></script>
@@ -284,6 +285,7 @@
         grid-template-columns: 1fr;
       }
     }
+    #lab{background:white;border:1px solid #d4d8e6;padding:16px;border-radius:12px;margin:14px 0;overflow-wrap:anywhere} #lab summary{font-weight:650;color:#493ced;cursor:pointer} #lab label,#lab details,#output{display:block;margin-top:14px} #lab textarea{border-radius:8px;margin:7px 0 14px;white-space:pre-wrap;min-width:0} #lab #question{min-height:76px;background:#f4f5fb;color:#16223a} #lab #execute{background:#493ced;color:white} #lab label{min-width:0} #lab details:not([open])>*:not(summary){display:none} @media(max-width:750px){#lab .grid{grid-template-columns:1fr}}
   </style>
   <style>
     [hidden] {
@@ -477,10 +479,11 @@
       color: #b02f21;
       font-size: 13px;
     }
+    #lab{background:white;border:1px solid #d4d8e6;padding:16px;border-radius:12px;margin:14px 0;overflow-wrap:anywhere} #lab summary{font-weight:650;color:#493ced;cursor:pointer} #lab label,#lab details,#output{display:block;margin-top:14px} #lab textarea{border-radius:8px;margin:7px 0 14px;white-space:pre-wrap;min-width:0} #lab #question{min-height:76px;background:#f4f5fb;color:#16223a} #lab #execute{background:#493ced;color:white} #lab label{min-width:0} #lab details:not([open])>*:not(summary){display:none} @media(max-width:750px){#lab .grid{grid-template-columns:1fr}}
   </style>
   <nav>
     <header>
-      <span><b>∕∕</b> Casebench <small style="color: #aeb8d5">v4</small></span
+      <span><b>∕∕</b> Casebench <small style="color: #aeb8d5">v5</small></span
       ><button id="progress-nav">Practice progress</button
       ><span id="status"></span><a id="docs-link" href="/docs">API docs ↗</a
       ><button id="account" hidden>Sign in</button>
@@ -559,6 +562,23 @@
         <pre id="examples"></pre>
         <small id="note"></small>
       </section>
+      <details id="lab">
+        <summary>Python lab · Edit solutions and run custom tests</summary>
+        <p>Runs in your browser. Only run code you trust. Results stay here until you export them.</p>
+        <button id="reloadLab">Load selected example</button>
+        <label>Problem<textarea id="question"></textarea></label>
+        <div class="grid"><label>Solution A<textarea id="left" spellcheck="false"></textarea></label><label>Solution B<textarea id="right" spellcheck="false"></textarea></label></div>
+        <label>Tests · one JSON array per line [“label”, input, expected]<textarea id="testdata" spellcheck="false"></textarea></label>
+        <button id="execute">Run in browser</button> <button disabled id="exportLab">Export lab report ↓</button>
+        <div id="output" aria-live="polite"></div>
+        <details><summary>AI review and challenge generator</summary>
+        <p>Copy a prompt to share with your assistant. Reviews include your code and tests. Remove sensitive data first.</p>
+        <select id="aimode" aria-label="AI task"><option value="review">Compare solutions</option><option value="generate">Generate challenge from problem</option></select>
+        <button id="copyAI">Copy prompt</button> <button hidden id="askAI">Ask OpenAI</button>
+        <p id="aiStatus" role="status"></p>
+        <label>AI response or review notes<textarea id="answer"></textarea></label>
+        <button id="importAI">Load challenge JSON</button></details>
+      </details>
       <section hidden id="custom">
         <label
           >Problem name
@@ -679,4 +699,5 @@
     </div>
   </main>
   <script src="/workspace.js"></script>
+  <script src="/lab.js"></script>
 </html>

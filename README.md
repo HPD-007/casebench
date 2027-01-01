@@ -1,4 +1,16 @@
-# Casebench V4
+# Casebench V5
+
+[Open Casebench](https://casebench-hpd.onrender.com) and choose **Python lab** under the problem description. Run both solutions, then change a test or edit either solve(x) function and run again. The first example exposes a duplicate-maximum bug. Each line is a JSON array such as `["Repeated maximum", [9,9,7], 7]`. Export the results, source and optional review notes as JSON before refreshing.
+
+The lab loads Pyodide 0.27.7 from jsDelivr into separate workers inside a sandboxed frame. Each solution shares state across its tests and has four seconds after startup. Compare JSON outputs exactly, including number formatting. Use trusted code only. Browser isolation and timeouts cannot prevent memory exhaustion or forged results. Browser runs are self-reported and excluded from saved progress. Select **Load selected example** to replace a draft after switching problems.
+
+## AI-assisted review
+
+Choose **Compare solutions** or **Generate challenge**, copy the prompt into your preferred assistant and paste the response back. Check expected answers and read generated code before running. Nothing is sent to an AI provider automatically.
+
+Optional hosted integration: configure CASEBENCH_AI_KEY in Render secrets for OpenAI Responses and optionally CASEBENCH_AI_MODEL (default gpt-4.1-mini). This enables Ask OpenAI for signed-in users. Requests send the selected prompt to OpenAI after confirmation. Restrict invitations to trusted users and monitor spend. The process-wide four requests per minute limit is not a spending cap. Leave the key unset for manual use.
+
+## Original comparison workspace
 
 Evaluate one to six named Python solutions against the same problem. Inspect failing inputs, expected outputs and exceptions, then export the comparison as JSON. Paste code from a model or your own editor in Docker mode. No model API key is needed.
 
@@ -98,6 +110,6 @@ Each successful solve reports elapsed time from the worker's monotonic clock and
 
 Stop the old server. Extract the whole V3 ZIP into a new directory. If you used SQLite and want your V2 history and personal problems, copy your old history.sqlite into the new casebench folder before first launch. Keep a backup. If you used PostgreSQL, point V3 at the same connection string. Existing report IDs remain valid. The run history is no longer pruned to ten rows, but previously pruned reports cannot be recovered. Run Start.cmd for the read-only demo or Evaluate.cmd for editable code execution. No paid services are required.
 
-## V4 hosted mode
+## Hosted example mode
 
-See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render Blueprint, Neon database setup, invitation-only authentication, safety boundaries and live deployment checklist. Public visitors can browse and evaluate bundled examples; signed-in users can save their own reports and human reviews. Local Docker remains the editable practice environment. V4 introduces the hosted infrastructure without integrating Pyodide or an LLM yet.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render Blueprint, Neon database setup, invitation-only authentication, safety boundaries and live deployment checklist. Public visitors can browse and evaluate bundled examples; signed-in users can save their own reports and human reviews. Local Docker remains the editable practice environment.
