@@ -16,6 +16,7 @@ jobs:
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       CASEBENCH_DATABASE_URL: postgresql://postgres:localtest@127.0.0.1:5432/postgres
+      TEST_CLOUD_POSTGRES: postgresql://postgres:localtest@127.0.0.1:5432/postgres
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,6 +33,17 @@ jobs:
           trap 'kill $!' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8000/ -o /dev/null
           python browser_check.py
+      - name: Verify hosted HTTPS guest, private sign-in and review persistence
+        env:
+          CASEBENCH_CLOUD: "1"
+          CASEBENCH_PUBLIC_HOST: "127.0.0.1:8443"
+          CASEBENCH_INVITE: "ci-only-test-invitation-not-a-secret"
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/key.pem -out /tmp/cert.pem -subj /CN=localhost -days 1
+          python -m uvicorn app:app --host 127.0.0.1 --port 8443 --ssl-certfile /tmp/cert.pem --ssl-keyfile /tmp/key.pem &
+          trap 'kill $!' EXIT
+          curl --insecure --retry 10 --retry-connrefused --retry-delay 1 -fsS https://127.0.0.1:8443/healthz -o /dev/null
+          python hosted_browser_check.py
   windows:
     runs-on: windows-latest
     steps:

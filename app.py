@@ -6,17 +6,74 @@ from insights import summarize
 import hashlib
 from datetime import datetime, timezone
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request, Response, Depends
+import cloud
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel, Field, StrictInt, JsonValue, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from engine import ROOT, SUITES, RunnerUnavailable, compare
 
-app = FastAPI(title="Casebench")
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+CLOUD = cloud.Settings.load()
+limits = cloud.Limits()
+app = FastAPI(title="Casebench", docs_url=None if CLOUD.hosted else "/docs",
+              redoc_url=None if CLOUD.hosted else "/redoc")
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=list(set(["localhost","127.0.0.1","testserver",CLOUD.host])))
+app.add_middleware(cloud.CloudGuard, settings=lambda:CLOUD)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request, exc):
+    return JSONResponse(status_code=422,content={"detail":[
+        {"loc":list(err["loc"]),"msg":err["msg"],"type":err["type"]} for err in exc.errors()
+    ]})
+
+
+def principal(request: Request):
+    return cloud.get_user(CLOUD, request)
+
+
+def require_user(user):
+    if user is None:
+        raise HTTPException(401,"Sign in to access a private workspace.")
+    return user["id"]
+
+
+def limit(key, amount):
+    if not limits.allow(key, amount):
+        raise HTTPException(429,"Too many requests. Please wait a minute.")
+
+
+@app.get("/healthz")
+def health():
+    return {"status":"ok","version":"4","hosted":CLOUD.hosted}
+
+
+@app.get("/api/auth/status")
+def auth_status(user=Depends(principal)):
+    return {"hosted":CLOUD.hosted,"accounts":CLOUD.accounts,"registration":CLOUD.registration,
+            "username":user["username"] if user else None}
+
+
+@app.post("/api/auth/register", status_code=201)
+def register(data:cloud.Registration, response:Response):
+    limit("auth",30)
+    return cloud.signup(CLOUD,data,response)
+
+
+@app.post("/api/auth/login")
+def login(data:cloud.Credentials, response:Response):
+    limit("auth",30)
+    return cloud.login(CLOUD,data,response)
+
+
+@app.post("/api/auth/logout")
+def logout(request:Request,response:Response):
+    return cloud.logout(CLOUD,request,response)
+
 DB = os.getenv("CASEBENCH_DATABASE_URL") or "history.sqlite"
-CUSTOM = os.getenv("CASEBENCH_DOCKER") == "1"
+CUSTOM = os.getenv("CASEBENCH_DOCKER") == "1" and not CLOUD.hosted
 slot = threading.Lock()
 
 
@@ -85,7 +142,14 @@ def home():
 
 
 @app.get("/api/suites")
-def suites():
+def suites(user=Depends(principal)):
+    if CLOUD.hosted:
+        items = SUITES
+        if user:
+            with cloud.connection(CLOUD) as q:
+                rows=q("SELECT id,payload FROM cloud_problems WHERE owner=? ORDER BY id",(user["id"],))
+                items=SUITES+[dict(json.loads(payload),saved_id=key) for key,payload in rows]
+        return {"docker":False,"suites":items}
     with connect(DB) as query:
         rows = query("SELECT id,builtin,payload FROM problems ORDER BY COALESCE(builtin,999999),id")
         items = [dict(json.loads(data), saved_id=key if idx is None else None)
@@ -94,7 +158,13 @@ def suites():
 
 
 @app.post("/api/problems", status_code=201)
-def save_problem(problem: Problem):
+def save_problem(problem: Problem,user=Depends(principal)):
+    if CLOUD.hosted:
+        owner=require_user(user)
+        data=dict(problem.model_dump(),topic="Personal",level="Custom",constraint="User-defined",cost="Unspecified")
+        with cloud.connection(CLOUD) as q:
+            key=q("INSERT INTO cloud_problems(owner,payload) VALUES (?,?) RETURNING id",(owner,json.dumps(data))).fetchone()[0]
+        return {"id":key}
     with connect(DB) as query:
         data = dict(problem.model_dump(), topic="Personal", level="Custom",
                     constraint="User-defined", cost="Unspecified")
@@ -104,7 +174,12 @@ def save_problem(problem: Problem):
 
 
 @app.get("/api/history")
-def history():
+def history(user=Depends(principal)):
+    if CLOUD.hosted:
+        if not user:
+            return []
+        with cloud.connection(CLOUD) as q:
+            return [report_row(row) for row in q("SELECT id,report FROM cloud_runs WHERE owner=? ORDER BY id DESC LIMIT 10",(user["id"],))]
     with connect(DB) as db:
         return [report_row(row) for row in db(
             "SELECT id,report FROM runs ORDER BY id DESC LIMIT 10")]
@@ -116,7 +191,15 @@ def report_row(row):
 
 
 @app.get("/api/runs/{run_id}")
-def get_run(run_id: int):
+def get_run(run_id: int,user=Depends(principal)):
+    if CLOUD.hosted:
+        owner=require_user(user)
+        with cloud.connection(CLOUD) as q:
+            row=q("SELECT id,report FROM cloud_runs WHERE id=? AND owner=?",(run_id,owner)).fetchone()
+            if row is None:
+                raise HTTPException(404,"Run not found")
+            review=q("SELECT payload FROM cloud_reviews WHERE run_id=?",(run_id,)).fetchone()
+            return dict(report_row(row),review=json.loads(review[0]) if review else None)
     with connect(DB) as db:
         row = db("SELECT id,report FROM runs WHERE id=?", (run_id,)).fetchone()
         if row is None:
@@ -126,7 +209,18 @@ def get_run(run_id: int):
 
 
 @app.put("/api/runs/{run_id}/review")
-def review_run(run_id: int, review: Review):
+def review_run(run_id: int, review: Review,user=Depends(principal)):
+    if CLOUD.hosted:
+        owner=require_user(user)
+        with cloud.connection(CLOUD) as q:
+            row=q("SELECT report FROM cloud_runs WHERE id=? AND owner=?",(run_id,owner)).fetchone()
+            if row is None:
+                raise HTTPException(404,"Run not found")
+            if len(review.ratings)!=len(json.loads(row[0])["scores"]):
+                raise HTTPException(422,"Rate every candidate")
+            data=dict(review.model_dump(),updated=datetime.now(timezone.utc).isoformat())
+            q("INSERT INTO cloud_reviews(run_id,payload) VALUES (?,?) ON CONFLICT(run_id) DO UPDATE SET payload=excluded.payload",(run_id,json.dumps(data)))
+            return data
     with connect(DB) as db:
         row = db("SELECT report FROM runs WHERE id=?", (run_id,)).fetchone()
         if row is None:
@@ -140,13 +234,22 @@ def review_run(run_id: int, review: Review):
 
 
 @app.get("/api/progress")
-def progress():
+def progress(user=Depends(principal)):
+    if CLOUD.hosted:
+        if user is None:
+            return summarize([])
+        with cloud.connection(CLOUD) as q:
+            return summarize([report_row(row) for row in q("SELECT id,report FROM cloud_runs WHERE owner=? ORDER BY id DESC",(user["id"],))])
     with connect(DB) as db:
         return summarize([report_row(row) for row in db("SELECT id,report FROM runs ORDER BY id DESC")])
 
 
 @app.post("/api/compare")
-def evaluate(run: Run):
+def evaluate(run: Run,user=Depends(principal)):
+    if CLOUD.hosted:
+        if run.sources is not None or run.problem is not None or run.practice is not None:
+            raise HTTPException(403,"Hosted evaluation runs only built-in examples. Use local Docker for submissions.")
+        limit("hosted_compare",120)
     if run.problem and run.sources is None:
         raise HTTPException(422, "Custom problems require submitted code.")
     if run.sources is not None:
@@ -159,12 +262,20 @@ def evaluate(run: Run):
     try:
         report = compare(run.suite, run.sources, run.problem.model_dump() if run.problem else None, run.labels)
         report["created"] = datetime.now(timezone.utc).isoformat()
-        with connect(DB) as db:
-            report["practice"] = run.practice
-            report["problem_key"] = ("custom:"+hashlib.sha256(json.dumps(run.problem.model_dump(),sort_keys=True).encode()).hexdigest()
-                                     if run.problem else "builtin:"+str(run.suite))
-            report["run_id"] = db("INSERT INTO runs(report) VALUES (?) RETURNING id",
-                                  (json.dumps(report),)).fetchone()[0]
+        report["practice"] = run.practice
+        report["problem_key"] = ("custom:"+hashlib.sha256(json.dumps(run.problem.model_dump(),sort_keys=True).encode()).hexdigest()
+                                 if run.problem else "builtin:"+str(run.suite))
+        if CLOUD.hosted:
+            if user:
+                with cloud.connection(CLOUD) as q:
+                    report["run_id"]=q("INSERT INTO cloud_runs(owner,report) VALUES (?,?) RETURNING id",
+                                       (user["id"],json.dumps(report))).fetchone()[0]
+            else:
+                report["run_id"]=None
+        else:
+            with connect(DB) as db:
+                report["run_id"] = db("INSERT INTO runs(report) VALUES (?) RETURNING id",
+                                      (json.dumps(report),)).fetchone()[0]
         return report
     except RunnerUnavailable:
         raise HTTPException(503, "Check Docker and build casebench-worker:local.")

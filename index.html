@@ -425,15 +425,106 @@
         font-size: 10px;
       }
     }
-  .day small {display:block;}
-</style>
+    .day small {
+      display: block;
+    }
+    #account {
+      background: #24324f;
+      color: white;
+      border-color: #435171;
+      font-size: 14px;
+    }
+    #cloud-banner {
+      background: #eef2ff;
+      color: #354583;
+      border: 1px solid #dce4fb;
+      border-radius: 10px;
+      padding: 12px 16px;
+      margin-bottom: 16px;
+      font-size: 13px;
+    }
+    #auth-dialog {
+      border: 1px solid #d4d8e6;
+      border-radius: 16px;
+      max-width: 420px;
+      width: calc(100% - 30px);
+      padding: 24px;
+      color: #172340;
+      box-shadow: 0 14px 60px #101a3233;
+    }
+    #auth-dialog::backdrop {
+      background: #101a3280;
+    }
+    #auth-form label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin: 12px 0;
+    }
+    #auth-form input {
+      display: block;
+      width: 100%;
+      margin-top: 4px;
+      font-weight: 400;
+    }
+    #auth-submit {
+      background: #5b50ea;
+      color: white;
+      border: 0;
+      font-weight: 600;
+    }
+    #auth-error {
+      color: #b02f21;
+      font-size: 13px;
+    }
+  </style>
   <nav>
     <header>
-      <span><b>∕∕</b> Casebench <small style="color: #aeb8d5">v3</small></span
+      <span><b>∕∕</b> Casebench <small style="color: #aeb8d5">v4</small></span
       ><button id="progress-nav">Practice progress</button
-      ><span id="status"></span><a href="/docs">API docs ↗</a>
+      ><span id="status"></span><a id="docs-link" href="/docs">API docs ↗</a
+      ><button id="account" hidden>Sign in</button>
     </header>
   </nav>
+  <dialog id="auth-dialog">
+    <form id="auth-form" method="dialog">
+      <div class="row">
+        <h2 id="auth-title">Sign in to Casebench</h2>
+        <button id="auth-close" type="button" aria-label="Close">×</button>
+      </div>
+      <p id="auth-description">
+        Use your private workspace to save reports and reviews.
+      </p>
+      <label
+        >Username<input
+          id="auth-user"
+          autocomplete="username"
+          maxlength="40"
+          required
+      /></label>
+      <label
+        >Password<input
+          id="auth-password"
+          type="password"
+          autocomplete="current-password"
+          minlength="12"
+          maxlength="128"
+          required
+      /></label>
+      <label id="invite-label" hidden
+        >Invitation code<input
+          id="auth-invite"
+          type="password"
+          autocomplete="off"
+          maxlength="256"
+      /></label>
+      <p id="auth-error" role="alert"></p>
+      <div class="row">
+        <button id="auth-submit" type="submit">Sign in</button
+        ><button id="auth-toggle" type="button" hidden>Create account</button>
+      </div>
+    </form>
+  </dialog>
   <main>
     <aside id="sidebar">
       <div class="row"><b>Problem library</b><span id="count"></span></div>
@@ -455,6 +546,7 @@
       <div id="list"></div>
     </aside>
     <div id="work">
+      <div id="cloud-banner" hidden></div>
       <span id="tag"></span>
       <h1 id="heading">Python workspace</h1>
       <section>

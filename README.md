@@ -1,4 +1,4 @@
-# Casebench V3
+# Casebench V4
 
 Evaluate one to six named Python solutions against the same problem. Inspect failing inputs, expected outputs and exceptions, then export the comparison as JSON. Paste code from a model or your own editor in Docker mode. No model API key is needed.
 
@@ -97,3 +97,7 @@ Each successful solve reports elapsed time from the worker's monotonic clock and
 ### Upgrading with old history
 
 Stop the old server. Extract the whole V3 ZIP into a new directory. If you used SQLite and want your V2 history and personal problems, copy your old history.sqlite into the new casebench folder before first launch. Keep a backup. If you used PostgreSQL, point V3 at the same connection string. Existing report IDs remain valid. The run history is no longer pruned to ten rows, but previously pruned reports cannot be recovered. Run Start.cmd for the read-only demo or Evaluate.cmd for editable code execution. No paid services are required.
+
+## V4 hosted mode
+
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the Render Blueprint, Neon database setup, invitation-only authentication, safety boundaries and live deployment checklist. Public visitors can browse and evaluate bundled examples; signed-in users can save their own reports and human reviews. Local Docker remains the editable practice environment. V4 introduces the hosted infrastructure without integrating Pyodide or an LLM yet.

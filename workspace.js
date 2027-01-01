@@ -23,6 +23,7 @@ const send = (url, body, method = "POST") =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+let authState;
 let config,
   report,
   historyList = [],
@@ -244,7 +245,7 @@ function labelFor(r, i) {
 function show(r) {
   report = r;
   el("report").hidden = false;
-  el("review").hidden = false;
+  el("review").hidden = r.run_id == null;
   const best = Math.max(...r.scores),
     leaders = r.scores
       .map((s, i) => (s === best ? i : -1))
@@ -312,7 +313,7 @@ function show(r) {
         cell.append(node("small", " " + formatMetric(v.solve_ms, " ms")));
     });
   }
-  renderReview(r);
+  if (r.run_id != null) renderReview(r);
 }
 function renderReview(r) {
   const t = el("rubric");
@@ -512,12 +513,87 @@ async function run() {
     updatePractice(selected === "" ? null : Number(selected));
   }
 }
+async function setupAccount() {
+  authState = await api("/api/auth/status");
+  if (!authState.hosted) return;
+  el("docs-link").hidden = true;
+  el("progress-nav").hidden = !authState.username;
+  el("account").hidden = !authState.accounts;
+  el("account").textContent = authState.username
+    ? "Sign out · " + authState.username
+    : "Sign in";
+  el("cloud-banner").hidden = false;
+  el("cloud-banner").textContent = authState.username
+    ? "Private workspace · Reports and reviews belong only to " +
+      authState.username +
+      ". Hosted evaluation uses built-in examples. Use local Docker for custom code and tracked practice."
+    : authState.accounts
+      ? "Public demo · Explore bundled examples. Sign in to save private reports and reviews. Custom code runs locally."
+      : "Public demo · Explore bundled examples without an account. Private workspaces are not configured on this deployment.";
+  let registering = false;
+  function mode(value) {
+    registering = value;
+    el("auth-title").textContent = value
+      ? "Create private account"
+      : "Sign in to Casebench";
+    el("auth-submit").textContent = value ? "Create account" : "Sign in";
+    el("auth-toggle").textContent = value
+      ? "Already have an account?"
+      : "Create account";
+    el("invite-label").hidden = !value;
+    el("auth-invite").required = value;
+    el("auth-password").autocomplete = value
+      ? "new-password"
+      : "current-password";
+    el("auth-error").textContent = "";
+  }
+  el("account").onclick = async () => {
+    if (authState.username) {
+      try {
+        await send("/api/auth/logout", {});
+        location.reload();
+      } catch (e) {
+        el("error").textContent = e.message;
+      }
+    } else {
+      mode(false);
+      el("auth-toggle").hidden = !authState.registration;
+      el("auth-dialog").showModal();
+    }
+  };
+  el("auth-toggle").onclick = () => mode(!registering);
+  el("auth-close").onclick = () => el("auth-dialog").close();
+  el("auth-dialog").addEventListener("close", () => {
+    el("auth-password").value = "";
+    el("auth-invite").value = "";
+  });
+  el("auth-form").onsubmit = async (e) => {
+    e.preventDefault();
+    el("auth-submit").disabled = true;
+    const data = {
+      username: el("auth-user").value,
+      password: el("auth-password").value,
+    };
+    if (registering) data.invite = el("auth-invite").value;
+    try {
+      await send(registering ? "/api/auth/register" : "/api/auth/login", data);
+      location.reload();
+    } catch (err) {
+      el("auth-error").textContent = err.message;
+    } finally {
+      el("auth-submit").disabled = false;
+    }
+  };
+}
 async function init() {
+  await setupAccount();
   config = await api("/api/suites");
   if (!config.docker) config.suites = config.suites.filter((s) => !s.saved_id);
   el("status").textContent = config.docker
     ? "Docker · Python 3.12"
-    : "Local demo · Read-only";
+    : authState.hosted
+      ? "Hosted demo · Read-only"
+      : "Local demo · Read-only";
   ["practice", "add", "blank"].forEach(
     (id) => (el(id).hidden = !config.docker),
   );
@@ -586,6 +662,8 @@ async function init() {
     if (el("recent").value) openReport(el("recent").value);
   };
   el("download").onclick = () => saveFile(report);
+  if (authState.hosted && !authState.username)
+    el("recent").closest("section").hidden = true;
   el("progress-nav").onclick = async () => {
     showPage(true);
     await refresh();
