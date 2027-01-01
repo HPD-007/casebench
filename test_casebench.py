@@ -37,7 +37,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertGreaterEqual(case["results"][0]["wall_ms"], 0)
 
     def test_invalid(self):
-        for suite in (-1, 3, True, "0"):
+        for suite in (-1, 125, True, "0"):
             self.assertEqual(self.run_case(suite=suite).status_code, 422)
 
     def test_read_only(self):
@@ -93,3 +93,23 @@ class EvaluationTests(unittest.TestCase):
         self.assertIsNone(result["winner"])
         self.assertEqual(result["source_ids"][0], result["source_ids"][1])
         self.assertEqual(result["scores"], [1, 1])
+
+    def test_curriculum(self):
+        suites = self.client.get("/api/suites").json()["suites"]
+        self.assertEqual(len(suites), 125)
+        self.assertEqual(len({s["name"] for s in suites}), 125)
+        self.assertEqual(len({s["topic"] for s in suites}), 10)
+        for i, suite in enumerate(suites):
+            with self.subTest(problem=suite["name"]):
+                report = engine.compare(i)
+                self.assertEqual(report["scores"][1], len(suite["cases"]))
+                self.assertLess(report["scores"][0], report["scores"][1])
+
+    def test_persist(self):
+        data = dict(name="Zero", prompt="Return zero.", cases=[["Empty", [], 0]])
+        saved = self.client.post("/api/problems",json=data)
+        self.assertEqual(saved.status_code,201)
+        item = self.client.get("/api/suites").json()["suites"][-1]
+        self.assertEqual(item["saved_id"],saved.json()["id"])
+        self.assertEqual(item["cases"],data["cases"])
+        self.assertEqual(self.client.post("/api/problems",json=dict(data,samples=[])).status_code,422)

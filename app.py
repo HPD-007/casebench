@@ -1,6 +1,6 @@
 import json
 import os
-import sqlite3
+from store import connect
 import threading
 from contextlib import closing
 from datetime import datetime, timezone
@@ -14,7 +14,7 @@ from engine import ROOT, SUITES, RunnerUnavailable, compare
 
 app = FastAPI(title="Casebench")
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
-DB = "history.sqlite"
+DB = os.getenv("CASEBENCH_DATABASE_URL") or "history.sqlite"
 CUSTOM = os.getenv("CASEBENCH_DOCKER") == "1"
 slot = threading.Lock()
 
@@ -42,12 +42,6 @@ class Run(BaseModel, extra="forbid"):
     sources: tuple[str, str] | None = None
 
 
-def database():
-    db = sqlite3.connect(DB)
-    db.execute("CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY, report TEXT)")
-    return db
-
-
 @app.get("/", include_in_schema=False)
 def home():
     return FileResponse(ROOT / "index.html")
@@ -55,13 +49,27 @@ def home():
 
 @app.get("/api/suites")
 def suites():
-    return {"docker": CUSTOM, "suites": SUITES}
+    with connect(DB) as query:
+        rows = query("SELECT id,builtin,payload FROM problems ORDER BY COALESCE(builtin,999999),id")
+        items = [dict(json.loads(data), saved_id=key if idx is None else None)
+                 for key,idx,data in rows]
+    return {"docker": CUSTOM, "suites": items}
+
+
+@app.post("/api/problems", status_code=201)
+def save_problem(problem: Problem):
+    with connect(DB) as query:
+        data = dict(problem.model_dump(), topic="Personal", level="Custom",
+                    constraint="User-defined", cost="Unspecified")
+        key = query("INSERT INTO problems(payload) VALUES (?) RETURNING id",
+                    (json.dumps(data),)).fetchone()[0]
+    return {"id": key}
 
 
 @app.get("/api/history")
 def history():
-    with closing(database()) as db:
-        return [json.loads(r[0]) for r in db.execute(
+    with connect(DB) as db:
+        return [json.loads(r[0]) for r in db(
             "SELECT report FROM runs ORDER BY id DESC LIMIT 10")]
 
 
@@ -79,11 +87,21 @@ def evaluate(run: Run):
     try:
         report = compare(run.suite, run.sources, run.problem.model_dump() if run.problem else None)
         report["created"] = datetime.now(timezone.utc).isoformat()
-        with closing(database()) as db, db:
-            db.execute("INSERT INTO runs(report) VALUES (?)", (json.dumps(report),))
-            db.execute("DELETE FROM runs WHERE id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT 10)")
+        with connect(DB) as db:
+            db("INSERT INTO runs(report) VALUES (?)", (json.dumps(report),))
+            db("DELETE FROM runs WHERE id NOT IN (SELECT id FROM runs ORDER BY id DESC LIMIT 10)")
         return report
     except RunnerUnavailable:
         raise HTTPException(503, "Check Docker and build casebench-worker:local.")
     finally:
         slot.release()
+
+
+@app.get("/editor.js", include_in_schema=False)
+def javascript():
+    return FileResponse(ROOT / "editor.js", media_type="application/javascript")
+
+
+@app.get("/editor.css", include_in_schema=False)
+def stylesheet():
+    return FileResponse(ROOT / "editor.css", media_type="text/css")

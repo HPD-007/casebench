@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-SUITES = json.loads((ROOT / "suites.json").read_text())
+SUITES = json.loads((ROOT / "library.json").read_text())
 
 
 class RunnerUnavailable(Exception):
