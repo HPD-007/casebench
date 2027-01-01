@@ -2,10 +2,28 @@
 
 CaseBench runs Python solutions against the same tests and shows exactly where they disagree. Compare your code with a reference implementation or an AI-generated answer, inspect failing inputs, and export the evidence as JSON.
 
-## [Try the live demo](https://casebench-hpd.onrender.com/) · No account required
+## See the bug in one example
+
+What is the second **distinct** largest number in `[9, 9, 3]`?
+
+| Approach | Result | Tests passed |
+| --- | --- | --- |
+| Sort and take the second item from the end | 9 | 4/6 |
+| Remove duplicates before sorting and handle short inputs | 3 | 6/6 |
+
+The repeated maximum exposes a bug that an input like `[9, 7, 3]` would miss. The six checks cover this exercise only.
+
+![Earlier v3 workspace showing both Python solutions and their test scores](preview.png)
+
+*Earlier interface (v3). The current practice library contains 320 problems across 20 topics and 2,139 checks.*
+
+## Try it
+
+[Open the guest demo](https://casebench-hpd.onrender.com/) · [Run locally](#quick-start) · [Follow the walkthrough](WALKTHROUGH.md) · [Explore the API](#api-and-tests)
+
 
 1. Open **Second distinct largest** and click **Run comparison**.
-2. Compare **4/6** with **6/6**. For `[9, 9, 3]`, picking the second item after sorting in descending order returns 9. The second *distinct* value is 3.
+2. Inspect the failing inputs for Solution A and compare them with Solution B.
 3. Open **Python lab** to edit the examples and try another input. Export your results before refreshing.
 
 The free demo may take a moment to wake up. If you see a 502 on the first visit, wait a minute and reload. You can also [preview the comparison](preview.png) or follow the [local walkthrough](WALKTHROUGH.md).
@@ -28,13 +46,11 @@ Choose **Compare solutions** or **Generate challenge**, copy the prompt into you
 
 Optional hosted integration: configure CASEBENCH_AI_KEY in Render secrets for OpenAI Responses and optionally CASEBENCH_AI_MODEL (default gpt-4.1-mini). This enables Ask OpenAI for signed-in users. Requests send the selected prompt to OpenAI after confirmation. Restrict invitations to trusted users and monitor spend. The process-wide four requests per minute limit is not a spending cap. Leave the key unset for manual use.
 
-## Original comparison workspace
+## Local comparison workspace
 
 Evaluate one to six named Python solutions against the same problem. Inspect failing inputs, expected outputs and exceptions, then export the comparison as JSON. Paste code from a model or your own editor in Docker mode. No model API key is needed.
 
-![Casebench showing two implementations of second distinct largest](preview.png)
-
-## Try it on Windows
+## Quick start
 
 Use Python 3.11 through 3.14 with the Python launcher. Extract the entire folder and double-click **Start.cmd**. Open http://127.0.0.1:8000 and click **Run comparison**. Refresh if the browser opens before the server starts. Stop with Ctrl+C.
 
@@ -44,18 +60,6 @@ Or use a Python 3.12 virtual environment on any platform.
 python -m pip install -r requirements.txt
 python -m uvicorn app:app --host 127.0.0.1
 ```
-
-## A reproducible failure
-
-For [9, 9, 3], sorting and taking the penultimate item returns 9. The specification requires distinct values, so the answer is 3. Removing duplicates first also fixes the all-equal case. Both versions still sort the data.
-
-| Built-in suite | A passed | B passed | What A misses |
-| --- | ---: | ---: | --- |
-| Second distinct largest | 4/6 | 6/6 | Repeated maximum and all equal |
-| Merge time slots | 4/6 | 6/6 | Touching intervals and containment |
-| First unique character | 4/6 | 6/6 | Repeated prefix and paired characters |
-
-These are deliberately constructed examples. Passing all six checks gives evidence for those inputs only. The scores do not measure general model quality, runtime efficiency or code readability.
 
 ## Compare your own solutions
 
