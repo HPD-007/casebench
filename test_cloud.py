@@ -32,6 +32,22 @@ class HostedTests(unittest.TestCase):
         self.assertEqual(r.status_code,201,r.text)
         return r
 
+    def test_lab_isolation(self):
+        self.assertEqual(self.client.get("/healthz").json()["version"], "5")
+        self.assertIn("sandbox allow-scripts", self.client.get("/runner.html").headers["content-security-policy"])
+        self.assertNotIn("wasm-unsafe-eval", self.client.get("/").headers["content-security-policy"])
+
+    def test_ai_opt_in(self):
+        body = {"prompt":"Compare both examples"}
+        with patch.dict(os.environ, CASEBENCH_AI_KEY=""):
+            self.assertEqual(self.client.post("/api/assist", json=body).status_code, 503)
+        with patch.dict(os.environ, CASEBENCH_AI_KEY="fake"), patch("httpx.post") as post:
+            self.assertEqual(self.client.post("/api/assist", json=body).status_code, 401)
+            post.assert_not_called()
+            self.register(self.client,self.username)
+            post.return_value.json.return_value = {"output":[{"content":[{"type":"output_text","text":"Example"}]}]}
+            self.assertEqual(self.client.post("/api/assist", json=body).json(), {"answer":"Example"})
+
     def test_public_demo_no_database(self):
         with patch.object(app,"CLOUD",cloud.Settings(True,"","","testserver")),patch("cloud.connection",side_effect=AssertionError("database touched")):
             self.assertEqual(len(self.client.get("/api/suites").json()["suites"]),125)

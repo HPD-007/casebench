@@ -182,6 +182,7 @@ function problemInput() {
 function loadSuite() {
   reset();
   current = config.suites[el("suite").selectedIndex];
+  window.syncLab?.(current);
   el("custom").hidden = !!current && !current.saved_id;
   if (!el("custom").hidden) fillCustom(current || template);
   el("heading").textContent = current?.name || "New problem";
@@ -216,7 +217,7 @@ function loadSuite() {
   updatePractice(config.docker && current ? 0 : null);
   el("note").textContent = config.docker
     ? "Run your own solution or compare up to six candidates. Review code before execution."
-    : "Read-only demo. Open Evaluate.cmd with Docker for custom submissions.";
+    : "Use Python lab to edit both solutions and test your own cases.";
   renderList();
 }
 function refreshOptions(index = 0) {
@@ -592,8 +593,8 @@ async function init() {
   el("status").textContent = config.docker
     ? "Docker · Python 3.12"
     : authState.hosted
-      ? "Hosted demo · Read-only"
-      : "Local demo · Read-only";
+      ? "Cloud · V5"
+      : "Local · V5";
   ["practice", "add", "blank"].forEach(
     (id) => (el(id).hidden = !config.docker),
   );

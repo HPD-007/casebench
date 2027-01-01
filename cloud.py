@@ -200,6 +200,8 @@ class CloudGuard:
         settings = self.settings()
         headers = {k.lower():v for k,v in scope["headers"]}
         async def protected_send(message):
+            if scope["path"] == "/runner.html":
+                return await send(message)
             if message["type"] == "http.response.start":
                 message["headers"].extend([
                     (b"x-content-type-options",b"nosniff"),
