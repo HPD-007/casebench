@@ -1,6 +1,9 @@
 @echo off
 setlocal
 cd /d "%~dp0"
+if not exist requirements.txt goto extract
+if not exist library.json goto extract
+if not exist workspace.js goto extract
 set CASEBENCH_DOCKER=0
 if /i "%~1"=="docker" set CASEBENCH_DOCKER=1
 set "PYEXE=.venv\Scripts\python.exe"
@@ -29,5 +32,11 @@ exit /b 0
 :fail
 echo Casebench startup failed. See the error above.
 if /i "%~1"=="check" exit /b 1
+pause
+exit /b 1
+
+:extract
+echo Project files are missing. Extract the entire ZIP to a normal folder first.
+echo Then open Start.cmd inside the extracted casebench folder.
 pause
 exit /b 1

@@ -70,7 +70,11 @@ class EvaluationTests(unittest.TestCase):
         ]:
             out = subprocess.check_output([sys.executable, "-I", "worker.py"],
                 input=json.dumps({"source": source, "input": [2, 3]}), text=True)
-            self.assertEqual(json.loads(out), expected)
+            result = json.loads(out)
+            self.assertEqual({k: result[k] for k in expected}, expected)
+            if "value" in expected:
+                self.assertGreaterEqual(result["solve_ms"], 0)
+                self.assertGreaterEqual(result["peak_python_bytes"], 0)
 
     @unittest.skipUnless(os.getenv("TEST_DOCKER"), "requires local worker image")
     def test_docker(self):
@@ -113,3 +117,63 @@ class EvaluationTests(unittest.TestCase):
         self.assertEqual(item["saved_id"],saved.json()["id"])
         self.assertEqual(item["cases"],data["cases"])
         self.assertEqual(self.client.post("/api/problems",json=dict(data,samples=[])).status_code,422)
+
+    def test_multi_solution_profiles_and_labels(self):
+        problem=dict(name="Count",prompt="Return length",cases=[["Empty",[],0],["One",[8],1]])
+        import copy
+        answers={"empty":lambda x:0,"len":len,"other":lambda x:2}
+        def execute(source,data):
+            return {"value":answers[source](data),"solve_ms":0.03,"peak_python_bytes":128}
+        with patch.object(app,"CUSTOM",True),patch("engine.execute",side_effect=execute):
+            r=self.run_case(problem=problem,sources=["empty","len","other"],
+                labels=["Candidate A","Candidate B","Candidate C"],practice=1).json()
+            self.assertEqual(r["scores"],[1,2,0])
+            self.assertEqual(r["leaders"],[1])
+            self.assertEqual(r["winner"],"B")
+            self.assertEqual(r["labels"][1],"Candidate B")
+            self.assertEqual(r["profiles"][1]["peak_python_bytes"],128)
+            self.assertEqual(r["profiles"][1]["measured_cases"],2)
+            self.assertEqual(self.run_case(sources=["len"],practice=1).status_code,422)
+            self.assertEqual(self.run_case(sources=["len"]*7).status_code,422)
+            self.assertEqual(self.run_case(sources=["len","other"],labels=["a","a"]).status_code,422)
+
+    def test_progress_excludes_demo_and_comparison(self):
+        self.run_case()
+        good=engine.SUITES[0]["samples"][1]
+        with patch.object(app,"CUSTOM",True), patch("engine.execute",side_effect=engine.trusted):
+            self.run_case(sources=[good]) # untracked comparison
+            for _ in range(12):
+                self.run_case(sources=[good],practice=0)
+        p=self.client.get("/api/progress").json()
+        self.assertEqual(p["attempt_count"],12)
+        self.assertEqual(p["solved"],1)
+        self.assertEqual(p["attempted"],1)
+        self.assertEqual(p["full_passes"],12)
+        self.assertEqual(p["solved_ids"],[0])
+        self.assertEqual(p["streak"],1)
+        self.assertEqual(len(self.client.get("/api/history").json()),10)
+
+    def test_review_persistence(self):
+        r=self.run_case().json()
+        rubric=dict(correctness=5,readability=4,efficiency=3,adherence=4,edge_cases=5,quality=4)
+        path="/api/runs/"+str(r["run_id"])
+        review=dict(ratings=[rubric,rubric],preferred=1,rationale="B handles duplicate maxima.")
+        saved=self.client.put(path+"/review",json=review)
+        self.assertEqual(saved.status_code,200)
+        self.assertEqual(self.client.get(path).json()["review"]["preferred"],1)
+        self.assertEqual(self.client.put(path+"/review",json=dict(review,ratings=[rubric])).status_code,422)
+        self.assertEqual(self.client.put(path+"/review",json=dict(review,preferred=2)).status_code,422)
+        self.assertEqual(self.client.put(path+"/review",json=dict(review,rationale=" ")).status_code,422)
+        for _ in range(11):self.run_case()
+        self.assertEqual(self.client.get(path).json()["review"]["rationale"],review["rationale"])
+        self.assertEqual(self.client.get("/api/runs/99999").status_code,404)
+
+    @unittest.skipUnless(os.getenv("TEST_DOCKER"), "requires local worker image")
+    def test_docker_three_solutions(self):
+        problem=dict(name="Sum",prompt="Sum values",cases=[["Two",[1,2],3],["Empty",[],0]])
+        with patch.object(app,"CUSTOM",True):
+            result=self.run_case(problem=problem,sources=["def solve(x): return 0","def solve(x): return sum(x)","def solve(x): return len(x)"],practice=1).json()
+        self.assertEqual(result["scores"],[1,2,1])
+        self.assertEqual(result["profiles"][1]["measured_cases"],2)
+        self.assertGreaterEqual(result["profiles"][1]["peak_python_bytes"],0)
+        self.assertEqual(self.client.get("/api/progress").json()["attempt_count"],1)

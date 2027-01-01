@@ -46,3 +46,13 @@ Compare the reports. Count only tests with the same inputs and expected answers 
 ## Limits worth discussing
 
 Container startup affects wall_ms, so use it for troubleshooting only. Tests check serialized JSON, including type and object key order. The worker can be manipulated by hostile submissions. Only run reviewed code locally. History includes prompts, inputs and outputs. Avoid private company data. Use synthetic examples and delete history.sqlite with the server stopped to clear local history.
+
+## V3: evaluate, justify and learn
+
+The workspace now supports a single learner solution or multiple candidates (up to six). Give each candidate its own name. Before running, choose "Track my attempt" only for your own implementation. If comparing models independently, select "Compare only".
+
+After testing, use the human rubric to explain discrepancies. For example, a correct implementation using sorting fails an explicit one-pass requirement even if the benchmark results agree. The preference is your decision, and the numeric rubric is subjective. Save a short justification that references particular test cases and design tradeoffs. Retrieve it from Recent runs. Export the JSON after saving if you want to include the review.
+
+The progress page counts unique built-in problems completed and tracks practice activity separately. A custom problem contributes to the activity chart but does not inflate the curriculum percentage.
+
+Read insights.py for progress aggregation, workspace.js for the browser flow, and the review routes in app.py for database persistence. Worker timing and memory metrics are best-effort indicators. Never infer complexity solely from one wall-clock measurement.

@@ -1,6 +1,6 @@
-# Casebench V2
+# Casebench V3
 
-Compare two Python solutions to the same problem. Inspect failing inputs, expected outputs and exceptions, then export the comparison as JSON. Paste code from a model or your own editor in Docker mode. No model API key is needed.
+Evaluate one to six named Python solutions against the same problem. Inspect failing inputs, expected outputs and exceptions, then export the comparison as JSON. Paste code from a model or your own editor in Docker mode. No model API key is needed.
 
 ![Casebench showing two implementations of second distinct largest](preview.png)
 
@@ -42,13 +42,13 @@ $env:CASEBENCH_DOCKER="1"
 .venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1
 ```
 
-On Linux or macOS use the same Docker build and run `CASEBENCH_DOCKER=1 python -m uvicorn app:app`. Each editor must define a Python function named solve that takes one argument and returns a JSON-compatible value. Use the standard library only. Each submission is limited to 4,000 characters.
+On Linux or macOS use the same Docker build and run `CASEBENCH_DOCKER=1 python -m uvicorn app:app`. Each editor must define a Python function named solve that takes one argument and returns a JSON-compatible value. Use the standard library only. Each submission is limited to 4,000 characters; comparisons accept one to six candidates.
 
 ## Design and limits
 
 - FastAPI serves the interface. Demo mode executes only repository-owned examples from library.json. Treat edits to this file as executable code. Never insert unreviewed code there.
 - Docker mode starts a fresh worker per input with no network, no host mounts, a read-only filesystem, a non-root user, a five-second execution timeout and resource limits. Output is limited. Docker failures never trigger local execution of user submissions.
-- The host compares serialized JSON against fixed expectations. Types and list order matter. Each case carries one point. Exceptions fail the case. The ten most recent reports persist in local SQLite without source text. Returned values may contain sensitive data.
+- The host compares serialized JSON against fixed expectations. Types and list order matter. Each case carries one point. Exceptions fail the case. Reports persist without source text. The recent-runs picker shows the last ten; tracked attempts remain available in progress. Returned values may contain sensitive data.
 - Use only locally with code you have reviewed. Containers alone cannot guarantee isolation from hostile code. This single-user tool has no authentication, adversarial grading protection or public hosting support. Do not expose it to the internet.
 
 ## API and tests
@@ -67,7 +67,7 @@ GitHub Actions builds the image and exercises the container path including a tim
 
 Search 125 problems across ten topics, or filter by difficulty. There are 969 checks. For the new problems, the demo compares a deliberately limited constant baseline with a reference implementation. The first two examples are visible before a run. The remaining checks appear in the report. All fixtures are local, so these checks are not secret. Reference costs describe those implementations, which sometimes favor clarity over optimality.
 
-Use Evaluate.cmd for practice. Write solve(x) in the left CodeMirror editor. Run compares it with the supplied reference unless you replace the right editor. Choose + Custom problem to create a persistent exercise. Save adds a new entry to the personal library. Personal problems require Docker. Switching tasks clears editor contents, so copy any solutions you want to keep first.
+Use Evaluate.cmd for practice. Write solve(x) in the CodeMirror editor. Run grades your submission; use Add reference to add the supplied reference, or + Solution to add another candidate. Choose + Custom problem to create a persistent exercise. Save adds a new entry to the personal library. Personal problems require Docker. Switching tasks clears editor contents, so copy any solutions you want to keep first.
 
 ### Database choice
 
@@ -78,4 +78,22 @@ $env:CASEBENCH_DATABASE_URL = "postgresql://USER:PASSWORD@localhost:5432/caseben
 .\Evaluate.cmd
 ```
 
-The first request initializes tables and seeds the curriculum. Each database keeps separate saved problems and reports. Changing databases does not copy old data. Keep credentials out of git. CodeMirror 5 is bundled for offline use under CodeMirror-LICENSE.
+The first request initializes tables and seeds the curriculum. V3 adds a review table without deleting old reports. Each database keeps separate saved problems and reports. Changing databases does not copy old data. Keep credentials out of git. CodeMirror 5 is bundled for offline use under CodeMirror-LICENSE.
+
+## V3 workflow
+
+![V3 practice progress](progress-preview.png)
+
+1. Open **Evaluate.cmd**, select a problem, and write your solution. For coding practice, keep **Track my attempt** set to your own candidate.
+2. Add optional candidates using **+ Solution**, name them (for example, model and version), and paste reviewed Python code. **Add reference** inserts the repository's reference solution. Set tracking to Compare only when comparing other people's or model-generated code.
+3. Run the evaluation. Every candidate sees identical inputs in independent containers. Scores count passing tests equally; ties are retained. JSON exports include labels, hashes, per-case outcomes, profiles and any saved review.
+4. In **Human review**, rate each candidate on correctness, readability, efficiency, adherence, edge cases and quality. Choose a preference or no preference and justify it. Save. Later, reopen the run and update the review; the most recent review is retained.
+5. Open **Practice progress** for distinct built-in problems attempted and solved, activity streak, seven-day activity, topic completion, and recent attempts. Only Docker runs with an explicit practice candidate count. A problem counts as solved after that candidate passes every predefined test once. Custom problems count toward activity but not the 125-problem curriculum. A streak includes today or yesterday and uses UTC. V1/V2 history remains viewable but does not retroactively create practice completions.
+
+### Performance measurements
+
+Each successful solve reports elapsed time from the worker's monotonic clock and peak memory traced by Python's tracemalloc, excluding module setup. Timings include tracing overhead, and reported memory is Python allocations rather than total process RSS. Container startup is included in separate wall-time measurements. Metrics may be manipulated by hostile submissions, are hardware-dependent and are not rigorous performance benchmarks. Compare repeated runs under controlled conditions before drawing performance conclusions. Failed invocations without a return have no solve metrics.
+
+### Upgrading with old history
+
+Stop the old server. Extract the whole V3 ZIP into a new directory. If you used SQLite and want your V2 history and personal problems, copy your old history.sqlite into the new casebench folder before first launch. Keep a backup. If you used PostgreSQL, point V3 at the same connection string. Existing report IDs remain valid. The run history is no longer pruned to ten rows, but previously pruned reports cannot be recovered. Run Start.cmd for the read-only demo or Evaluate.cmd for editable code execution. No paid services are required.
