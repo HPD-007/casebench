@@ -1,6 +1,24 @@
-# Casebench V5.3
+# CaseBench
 
-[Open Casebench](https://casebench-hpd.onrender.com) and choose **Python lab** under the problem description. Run both solutions, then change a test or edit either solve(x) function and run again. The first example exposes a duplicate-maximum bug. Each line is a JSON array such as `["Repeated maximum", [9,9,7], 7]`. Export the results, source and optional review notes as JSON before refreshing.
+CaseBench runs Python solutions against the same tests and shows exactly where they disagree. Compare your code with a reference implementation or an AI-generated answer, inspect failing inputs, and export the evidence as JSON.
+
+## [Try the live demo](https://casebench-hpd.onrender.com/) · No account required
+
+1. Open **Second distinct largest** and click **Run comparison**.
+2. Compare **4/6** with **6/6**. For `[9, 9, 3]`, picking the second item after sorting in descending order returns 9. The second *distinct* value is 3.
+3. Open **Python lab** to edit the examples and try another input. Export your results before refreshing.
+
+The free demo may take a moment to wake up. If you see a 502 on the first visit, wait a minute and reload. You can also [preview the comparison](preview.png) or follow the [local walkthrough](WALKTHROUGH.md).
+
+### Accounts and privacy
+
+Guests can browse problems and run comparisons. Saving private reports and reviews requires an account. Registration is invitation-only. If you have a code, choose **Sign in → Create account**, enter a username, a unique password of at least 12 characters and your invitation code. Returning users choose **Sign in**. Keep invitation codes private.
+
+### How it works
+
+FastAPI serves the interface and runs bundled examples. The browser lab uses Pyodide for editable Python. Hosted accounts use PostgreSQL. For local Docker evaluation, setup and implementation notes, see below.
+
+## Browser lab
 
 The lab loads Pyodide 0.27.7 from jsDelivr into separate workers inside a sandboxed frame. Each solution shares state across its tests and has four seconds after startup. Compare JSON outputs exactly, including number formatting. Use trusted code only. Browser isolation and timeouts cannot prevent memory exhaustion or forged results. Signed-in lab runs save code and results privately. Enable C and enter your solution to track self-reported practice. Blank or disabled C is ignored. Only unchanged curriculum tests count toward mastery. Saved runs support review of each active candidate. Select **Load selected example** to replace a draft after switching problems.
 
@@ -61,7 +79,7 @@ On Linux or macOS use the same Docker build and run `CASEBENCH_DOCKER=1 python -
 - FastAPI serves the interface. Demo mode executes only repository-owned examples from library.json. Treat edits to this file as executable code. Never insert unreviewed code there.
 - Docker mode starts a fresh worker per input with no network, no host mounts, a read-only filesystem, a non-root user, a five-second execution timeout and resource limits. Output is limited. Docker failures never trigger local execution of user submissions.
 - The host compares serialized JSON against fixed expectations. Types and list order matter. Each case carries one point. Exceptions fail the case. Reports persist without source text. The recent-runs picker shows the last ten; tracked attempts remain available in progress. Returned values may contain sensitive data.
-- Use only locally with code you have reviewed. Containers alone cannot guarantee isolation from hostile code. This single-user tool has no authentication, adversarial grading protection or public hosting support. Do not expose it to the internet.
+- Use only locally with code you have reviewed. Containers alone cannot guarantee isolation from hostile code. The local Docker workspace has no authentication, adversarial grading protection or public hosting support. Do not expose it to the internet.
 
 ## API and tests
 
@@ -75,7 +93,7 @@ TEST_DOCKER=1 python -m unittest -v
 
 GitHub Actions builds the image and exercises the container path including a timeout. To extend the benchmarks, add a reviewed entry to library.json with two samples and triples of case label, input and expected result. Add a regression test for the new behavior.
 
-## V2 practice library
+## Practice library
 
 Search 320 tasks across 20 topics, or filter by difficulty. There are 2,139 checks. The 195 additional tasks combine 15 sequence-building patterns with 13 query variants. Their baseline deliberately mishandles a boundary. The first two examples are visible before a run. The remaining checks appear in the report. All fixtures are local, so these checks are not secret. Reference costs describe those implementations, which sometimes favor clarity over optimality.
 
@@ -92,7 +110,7 @@ $env:CASEBENCH_DATABASE_URL = "postgresql://USER:PASSWORD@localhost:5432/caseben
 
 The first request initializes tables and seeds the curriculum. V3 adds a review table without deleting old reports. Each database keeps separate saved problems and reports. Changing databases does not copy old data. Keep credentials out of git. CodeMirror 5 is bundled for offline use under CodeMirror-LICENSE.
 
-## V3 workflow
+## Local practice workflow
 
 ![V3 practice progress](progress-preview.png)
 
