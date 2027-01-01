@@ -483,7 +483,7 @@
   </style>
   <nav>
     <header>
-      <span><b>∕∕</b> Casebench <small style="color: #aeb8d5">v5</small></span
+      <span><b>∕∕</b> Casebench <small style="color: #aeb8d5">v5.3</small></span
       ><button id="progress-nav">Practice progress</button
       ><span id="status"></span><a id="docs-link" href="/docs">API docs ↗</a
       ><button id="account" hidden>Sign in</button>
@@ -546,7 +546,7 @@
       ><select id="level" aria-label="Difficulty">
         <option value="">All difficulties</option>
       </select>
-      <div id="list"></div>
+      <button hidden id="newProblem">+ Custom problem</button><div id="list"></div>
     </aside>
     <div id="work">
       <div id="cloud-banner" hidden></div>
@@ -554,7 +554,7 @@
       <h1 id="heading">Python workspace</h1>
       <section>
         <div class="row">
-          <select aria-label="Benchmark" id="suite"></select
+          <select hidden aria-label="Benchmark" id="suite"></select
           ><button id="go">▶ Run comparison</button>
         </div>
         <p id="prompt"></p>
@@ -564,13 +564,15 @@
       </section>
       <details id="lab">
         <summary>Python lab · Edit solutions and run custom tests</summary>
-        <p>Runs in your browser. Only run code you trust. Results stay here until you export them.</p>
+        <p>Runs in your browser. Only run code you trust. Signed-in runs save code and results privately. Guest runs stay on this device.</p>
         <button id="reloadLab">Load selected example</button>
         <label>Problem<textarea id="question"></textarea></label>
         <div class="grid"><label>Solution A<textarea id="left" spellcheck="false"></textarea></label><label>Solution B<textarea id="right" spellcheck="false"></textarea></label></div>
+        <label><input type="checkbox" id="withC"> Include my solution (C) · track practice</label>
+        <div id="cPanel" hidden><label>Solution C<textarea id="third" placeholder="def solve(x):" spellcheck="false"></textarea></label></div>
         <label>Tests · one JSON array per line [“label”, input, expected]<textarea id="testdata" spellcheck="false"></textarea></label>
         <button id="execute">Run in browser</button> <button disabled id="exportLab">Export lab report ↓</button>
-        <div id="output" aria-live="polite"></div>
+        <p id="labStatus" role="status"></p><div id="output" aria-live="polite"></div>
         <details><summary>AI review and challenge generator</summary>
         <p>Copy a prompt to share with your assistant. Reviews include your code and tests. Remove sensitive data first.</p>
         <select id="aimode" aria-label="AI task"><option value="review">Compare solutions</option><option value="generate">Generate challenge from problem</option></select>
@@ -681,7 +683,7 @@
         <button id="back">Back to workspace</button>
       </div>
       <p>
-        Only explicitly marked Docker practice attempts count. Dates use UTC.
+        Browser C scores are self-reported. Edited tests count as activity only. Dates use UTC.
       </p>
       <div id="stats" class="metric-grid"></div>
       <section>

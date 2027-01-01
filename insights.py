@@ -10,7 +10,7 @@ def summarize(reports, today=None):
     for s in SUITES:
         topics[s["topic"]]["total"] += 1
     attempts = [r for r in reports if r.get("practice") is not None
-                and r.get("mode") == "docker"]
+                and r.get("mode") in ("docker","browser")]
     attempted, solved, days, counts = set(), set(), Counter(), Counter()
     recent = []
     for r in attempts:

@@ -37,7 +37,7 @@ class EvaluationTests(unittest.TestCase):
         self.assertGreaterEqual(case["results"][0]["wall_ms"], 0)
 
     def test_invalid(self):
-        for suite in (-1, 125, True, "0"):
+        for suite in (-1, 320, True, "0"):
             self.assertEqual(self.run_case(suite=suite).status_code, 422)
 
     def test_read_only(self):
@@ -100,9 +100,9 @@ class EvaluationTests(unittest.TestCase):
 
     def test_curriculum(self):
         suites = self.client.get("/api/suites").json()["suites"]
-        self.assertEqual(len(suites), 125)
-        self.assertEqual(len({s["name"] for s in suites}), 125)
-        self.assertEqual(len({s["topic"] for s in suites}), 10)
+        self.assertEqual(len(suites), 320)
+        self.assertEqual(len({s["name"] for s in suites}), 320)
+        self.assertEqual(len({s["topic"] for s in suites}), 20)
         for i, suite in enumerate(suites):
             with self.subTest(problem=suite["name"]):
                 report = engine.compare(i)

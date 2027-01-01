@@ -47,7 +47,7 @@ def limit(key, amount):
 
 @app.get("/healthz")
 def health():
-    return {"status":"ok","version":"5","hosted":CLOUD.hosted}
+    return {"status":"ok","version":"5.3","hosted":CLOUD.hosted}
 
 
 @app.get("/api/auth/status")
@@ -340,3 +340,63 @@ def assist(data: AIRequest, user=Depends(principal)):
     except (httpx.HTTPError, KeyError, ValueError, TypeError):
         pass
     raise HTTPException(502, "AI provider unavailable. Try Copy prompt.")
+
+
+class Observation(BaseModel):
+    actual: str | None = Field(default=None, max_length=300)
+    error: str | None = Field(default=None, max_length=600)
+
+
+class BrowserRun(BaseModel, extra="forbid"):
+    index: StrictInt | None = Field(default=None, ge=0, lt=len(SUITES))
+    question: str = Field(max_length=3000)
+    cases: list[tuple[str, JsonValue, JsonValue]] = Field(min_length=1, max_length=100)
+    samples: list[str] = Field(min_length=2, max_length=3)
+    observations: list[list[Observation]] = Field(min_length=2, max_length=3)
+
+
+@app.post("/api/browser-runs")
+def browser_run(data: BrowserRun, user=Depends(principal)):
+    owner = require_user(user) if CLOUD.hosted else None
+    limit("browser", 60)
+    n = len(data.samples)
+    if len(data.observations)!=n or any(len(col)!=len(data.cases) for col in data.observations):
+        raise HTTPException(422,"Incomplete results")
+    if n==3 and not data.samples[2].strip():
+        raise HTTPException(422,"Empty solution C")
+    suite = SUITES[data.index] if data.index is not None else None
+    def canonical(value):
+        return json.dumps(value,sort_keys=True,allow_nan=False)
+    if suite and canonical(data.cases)!=canonical(suite["cases"]):
+        raise HTTPException(422,"Tests differ from the selected problem.")
+    scores, failures, rows = [0]*n, [[] for _ in range(n)], []
+    for j,(label,x,want) in enumerate(data.cases):
+        results=[]
+        for i,column in enumerate(data.observations):
+            item=column[j]
+            try:
+                value=json.loads(item.actual) if item.actual is not None else None
+                passed=item.error is None and item.actual is not None and canonical(value)==canonical(want)
+                result=dict(value=value,passed=passed,error=item.error)
+            except (ValueError,RecursionError):
+                passed=False
+                result=dict(error="Invalid or truncated output",passed=False)
+            scores[i]+=int(passed)
+            if not passed:
+                failures[i].append(label)
+            results.append(result)
+        rows.append(dict(label=label,input=x,expected=want,results=results))
+    report=dict(mode="browser",verified=False,created=datetime.now(timezone.utc).isoformat(),
+                suite=suite["name"] if suite else data.question[:80] or "Custom lab",
+                problem_key=f"builtin:{data.index}" if suite else None,
+                practice=2 if n==3 else None, prompt=data.question, sources=data.samples,
+                labels=["Solution A","Solution B","My solution C"][:n],
+                scores=scores,total=len(rows),cases=rows,failures=failures)
+    payload=json.dumps(report)
+    if CLOUD.hosted:
+        with cloud.connection(CLOUD) as q:
+            row=q("INSERT INTO cloud_runs(owner,report) VALUES (?,?) RETURNING id",(owner,payload)).fetchone()
+    else:
+        with connect(DB) as q:
+            row=q("INSERT INTO runs(report) VALUES (?) RETURNING id",(payload,)).fetchone()
+    return dict(report,run_id=row[0])
