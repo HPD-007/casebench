@@ -14,7 +14,7 @@ For an independent comparison, give two coding assistants the same prompt in sep
 
 > Write a Python 3.12 function solve(values) that returns the second largest distinct integer or None if fewer than two distinct integers exist. Use one pass, constant auxiliary space and only the standard library. Return plain Python.
 
-Select the first benchmark. Review both answers and paste just the code. Save the model names, prompt, date and source alongside the exported report. The source IDs in the report are SHA-256 fingerprints of the submitted text. A change to even one space produces a different ID.
+Select the first benchmark. Use + Solution to create a second editor. Review both answers and paste just the code. Save the model names, prompt, date and source alongside the exported report. The source IDs in the report are SHA-256 fingerprints of the submitted text. A change to even one space produces a different ID.
 
 Inspect the implementation manually for sorting, extra storage and mutation. A passing answer could still violate the one-pass requirement. Report ties honestly. The built-in examples are hand-written fixtures, so avoid attributing their scores to any model.
 
@@ -36,9 +36,9 @@ Compare the reports. Count only tests with the same inputs and expected answers 
 
 ## Follow one request through the code
 
-1. In index.html, find the Run button handler. It reads the editors and sends JSON to /api/compare.
-2. In app.py, Problem validates test rows. Run validates the two submissions. The lock permits one evaluation at a time per process.
-3. In engine.py, compare loops through cases and solutions. Six cases mean twelve containers in Docker mode. Startup overhead buys a fresh process for every input.
+1. In workspace.js, find the Run button handler. It reads the editors and sends JSON to /api/compare.
+2. In app.py, Problem validates test rows. Run validates the submitted candidates. The lock permits one evaluation at a time per process.
+3. In engine.py, compare loops through cases and solutions. Six cases with two candidates mean twelve containers in Docker mode. Startup overhead buys a fresh process for every input.
 4. In worker.py, the worker receives one input and one program. It returns the JSON value or an exception name. Expected outputs stay in the parent process.
 5. The engine records failures and scores. The API saves a report to SQLite. The browser renders each row and lets you export the result.
 6. Read test_casebench.py and browser_check.py to see how the workflow is verified.

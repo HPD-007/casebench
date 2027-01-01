@@ -53,7 +53,7 @@ On Linux or macOS use the same Docker build and run `CASEBENCH_DOCKER=1 python -
 
 ## API and tests
 
-Open /docs for the interactive API. GET /api/suites returns the examples. POST /api/compare accepts {"suite":0} for a demo or an additional "sources" array of two strings in Docker mode. GET /api/history returns recent reports.
+Open /docs for the interactive API. GET /api/suites returns the examples. POST /api/compare accepts {"suite":0} for a demo or an additional "sources" array of one to six strings in Docker mode, optional matching "labels", and an optional zero-based "practice" index. GET /api/history returns recent reports. GET /api/runs/{id} opens a saved report, PUT /api/runs/{id}/review saves its human review, and GET /api/progress returns learner statistics.
 
 ```sh
 python -m unittest -v
