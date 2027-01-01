@@ -23,7 +23,7 @@ V5 supports a free-tier hosted demo and invitation-only private report workspace
 
 ## Operating constraints
 
-No paid instances, storage or APIs are required for this stage. Free instances may sleep, have quotas and be subject to provider changes. No guarantee of availability or free quota. A free Render filesystem is ephemeral, so persistent hosted account data requires PostgreSQL. Local progress and hosted progress are distinct; no automatic transfer of local history or existing passwords. The browser lab runs in isolated workers and exports results locally. See README for optional AI configuration. Hosted comparisons do not award practice credit. No password reset or email delivery is enabled in V5; keep your password in a password manager.
+No paid instances, storage or APIs are required for this stage. Free instances may sleep, have quotas and be subject to provider changes. No guarantee of availability or free quota. A free Render filesystem is ephemeral, so persistent hosted account data requires PostgreSQL. Local progress and hosted progress are distinct; no automatic transfer of local history or existing passwords. The browser lab runs in isolated workers and exports results locally. See README for optional AI configuration. Standard examples award no practice credit. Browser C attempts are self-reported. No password reset or email delivery is enabled in V5; keep your password in a password manager.
 
 Do not enable cloud Docker access or expose local Evaluate.cmd directly. Runtime is one process, and rate limiting is process-local. Before making a production service with public registrations, add distributed rate limiting, managed identity/recovery, monitoring and an independent security review.
 

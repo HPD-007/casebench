@@ -10,7 +10,7 @@ with sync_playwright() as pw:
     page.click("#list button")
     assert page.inner_text("#heading") == "Board paths"
     assert page.locator(".CodeMirror").count() == 1
-    page.select_option("#suite", label="+ Custom problem")
+    page.click("#newProblem")
     page.click("#persist")
     page.wait_for_selector("#heading:has-text('Saved')")
     page.click("#add")

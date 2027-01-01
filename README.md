@@ -1,8 +1,8 @@
-# Casebench V5
+# Casebench V5.3
 
 [Open Casebench](https://casebench-hpd.onrender.com) and choose **Python lab** under the problem description. Run both solutions, then change a test or edit either solve(x) function and run again. The first example exposes a duplicate-maximum bug. Each line is a JSON array such as `["Repeated maximum", [9,9,7], 7]`. Export the results, source and optional review notes as JSON before refreshing.
 
-The lab loads Pyodide 0.27.7 from jsDelivr into separate workers inside a sandboxed frame. Each solution shares state across its tests and has four seconds after startup. Compare JSON outputs exactly, including number formatting. Use trusted code only. Browser isolation and timeouts cannot prevent memory exhaustion or forged results. Browser runs are self-reported and excluded from saved progress. Select **Load selected example** to replace a draft after switching problems.
+The lab loads Pyodide 0.27.7 from jsDelivr into separate workers inside a sandboxed frame. Each solution shares state across its tests and has four seconds after startup. Compare JSON outputs exactly, including number formatting. Use trusted code only. Browser isolation and timeouts cannot prevent memory exhaustion or forged results. Signed-in lab runs save code and results privately. Enable C and enter your solution to track self-reported practice. Blank or disabled C is ignored. Only unchanged curriculum tests count toward mastery. Saved runs support review of each active candidate. Select **Load selected example** to replace a draft after switching problems.
 
 ## AI-assisted review
 
@@ -77,7 +77,7 @@ GitHub Actions builds the image and exercises the container path including a tim
 
 ## V2 practice library
 
-Search 125 problems across ten topics, or filter by difficulty. There are 969 checks. For the new problems, the demo compares a deliberately limited constant baseline with a reference implementation. The first two examples are visible before a run. The remaining checks appear in the report. All fixtures are local, so these checks are not secret. Reference costs describe those implementations, which sometimes favor clarity over optimality.
+Search 320 tasks across 20 topics, or filter by difficulty. There are 2,139 checks. The 195 additional tasks combine 15 sequence-building patterns with 13 query variants. Their baseline deliberately mishandles a boundary. The first two examples are visible before a run. The remaining checks appear in the report. All fixtures are local, so these checks are not secret. Reference costs describe those implementations, which sometimes favor clarity over optimality.
 
 Use Evaluate.cmd for practice. Write solve(x) in the CodeMirror editor. Run grades your submission; use Add reference to add the supplied reference, or + Solution to add another candidate. Choose + Custom problem to create a persistent exercise. Save adds a new entry to the personal library. Personal problems require Docker. Switching tasks clears editor contents, so copy any solutions you want to keep first.
 
@@ -100,7 +100,7 @@ The first request initializes tables and seeds the curriculum. V3 adds a review 
 2. Add optional candidates using **+ Solution**, name them (for example, model and version), and paste reviewed Python code. **Add reference** inserts the repository's reference solution. Set tracking to Compare only when comparing other people's or model-generated code.
 3. Run the evaluation. Every candidate sees identical inputs in independent containers. Scores count passing tests equally; ties are retained. JSON exports include labels, hashes, per-case outcomes, profiles and any saved review.
 4. In **Human review**, rate each candidate on correctness, readability, efficiency, adherence, edge cases and quality. Choose a preference or no preference and justify it. Save. Later, reopen the run and update the review; the most recent review is retained.
-5. Open **Practice progress** for distinct built-in problems attempted and solved, activity streak, seven-day activity, topic completion, and recent attempts. Only Docker runs with an explicit practice candidate count. A problem counts as solved after that candidate passes every predefined test once. Custom problems count toward activity but not the 125-problem curriculum. A streak includes today or yesterday and uses UTC. V1/V2 history remains viewable but does not retroactively create practice completions.
+5. Open **Practice progress** for distinct built-in problems attempted and solved, activity streak, seven-day activity, topic completion, and recent attempts. Docker practice and self-reported C submissions count. A problem counts as solved after that candidate passes every predefined test once. Custom problems count toward activity but not the 320-problem curriculum. A streak includes today or yesterday and uses UTC. V1/V2 history remains viewable but does not retroactively create practice completions.
 
 ### Performance measurements
 

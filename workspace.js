@@ -262,6 +262,12 @@ function show(r) {
           "/" +
           r.total
         : labelFor(r, leaders[0]) + " leads · " + best + "/" + r.total;
+  if (r.mode === "browser")
+    el("summary").textContent =
+      "Browser · self-reported · " +
+      r.suite +
+      " · " +
+      el("summary").textContent;
   const profiles = el("profiles");
   profiles.replaceChildren();
   r.scores.forEach((s, i) => {
@@ -313,6 +319,14 @@ function show(r) {
       if (v.solve_ms != null)
         cell.append(node("small", " " + formatMetric(v.solve_ms, " ms")));
     });
+  }
+  if (r.sources) {
+    const details = node("details");
+    details.append(node("summary", "View submitted solutions"));
+    r.sources.forEach((code, i) =>
+      details.append(node("b", r.labels[i]), node("pre", code)),
+    );
+    profiles.append(details);
   }
   if (r.run_id != null) renderReview(r);
 }
@@ -368,6 +382,7 @@ async function refresh() {
       new Option(
         new Date(h.created).toLocaleString() +
           " · " +
+          (h.mode === "browser" ? "Browser · " : "") +
           h.suite +
           " · " +
           h.scores.join(" / "),
@@ -434,7 +449,7 @@ function renderProgress() {
     attempts.append(
       node(
         "p",
-        "No practice attempts yet. Open Evaluate.cmd, write your own solution and run it with tracking enabled.",
+        "No practice attempts yet. Enable C in Python lab and run your solution.",
       ),
     );
   p.recent.forEach((r) => {
@@ -527,7 +542,7 @@ async function setupAccount() {
   el("cloud-banner").textContent = authState.username
     ? "Private workspace · Reports and reviews belong only to " +
       authState.username +
-      ". Hosted evaluation uses built-in examples. Use local Docker for custom code and tracked practice."
+      ". Hosted evaluation uses built-in examples. Enable C in Python lab to track practice."
     : authState.accounts
       ? "Public demo · Explore bundled examples. Sign in to save private reports and reviews. Custom code runs locally."
       : "Public demo · Explore bundled examples without an account. Private workspaces are not configured on this deployment.";
@@ -593,8 +608,8 @@ async function init() {
   el("status").textContent = config.docker
     ? "Docker · Python 3.12"
     : authState.hosted
-      ? "Cloud · V5"
-      : "Local · V5";
+      ? "Cloud · V5.3"
+      : "Local · V5.3";
   ["practice", "add", "blank"].forEach(
     (id) => (el(id).hidden = !config.docker),
   );
@@ -602,13 +617,18 @@ async function init() {
   refreshOptions();
   await refresh();
   loadSuite();
+  el("newProblem").hidden = !config.docker;
+  el("newProblem").onclick = () => {
+    el("suite").selectedIndex = config.suites.length;
+    loadSuite();
+  };
   el("suite").onchange = loadSuite;
   ["topic", "level", "progress-filter"].forEach(
     (id) => (el(id).onchange = renderList),
   );
   el("search").oninput = renderList;
   el("custom").oninput = reset;
-  el("go").onclick = run;
+  el("go").onclick = () => (el("lab").open ? el("execute").click() : run());
   el("add").onclick = () => {
     let i = editors.length + 1;
     while (editors.some((e) => e.name.value === "Solution " + i)) i++;

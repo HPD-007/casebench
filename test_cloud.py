@@ -33,7 +33,7 @@ class HostedTests(unittest.TestCase):
         return r
 
     def test_lab_isolation(self):
-        self.assertEqual(self.client.get("/healthz").json()["version"], "5")
+        self.assertEqual(self.client.get("/healthz").json()["version"], "5.3")
         self.assertIn("sandbox allow-scripts", self.client.get("/runner.html").headers["content-security-policy"])
         self.assertNotIn("wasm-unsafe-eval", self.client.get("/").headers["content-security-policy"])
 
@@ -48,9 +48,42 @@ class HostedTests(unittest.TestCase):
             post.return_value.json.return_value = {"output":[{"content":[{"type":"output_text","text":"Example"}]}]}
             self.assertEqual(self.client.post("/api/assist", json=body).json(), {"answer":"Example"})
 
+    def test_browser_ownership_review_and_progress(self):
+        import json
+        cases=app.SUITES[0]["cases"]
+        col=[{"actual":json.dumps(c[2])} for c in cases]
+        body=dict(index=0,question="Browser sample",cases=cases,
+                  samples=["A","B"],observations=[col,col])
+        def save():
+            return self.client.post("/api/browser-runs",json=body)
+        self.assertEqual(save().status_code,401)
+        self.register(self.client,self.username)
+        self.register(self.other,self.othername)
+        self.assertIsNone(save().json()["practice"])
+        body["samples"].append("raise Exception('must never run')")
+        body["observations"].append(col)
+        r=save().json()
+        self.assertEqual(r["scores"],[6,6,6])
+        self.assertFalse(r["verified"])
+        path="/api/runs/"+str(r["run_id"])
+        self.assertEqual(self.other.get(path).status_code,404)
+        rubric=dict(correctness=4,readability=4,efficiency=4,adherence=4,edge_cases=4,quality=4)
+        review=dict(ratings=[rubric]*3,preferred=2,rationale="C was clear")
+        self.assertEqual(self.client.put(path+"/review",json=review).status_code,200)
+        self.assertEqual(self.client.get(path).json()["review"]["preferred"],2)
+        body["cases"]=cases[:-1]
+        body["observations"]=[col[:-1]]*3
+        self.assertEqual(save().status_code,422)
+        body["index"]=None
+        self.assertIsNone(save().json()["problem_key"])
+        progress=self.client.get("/api/progress").json()
+        self.assertEqual(progress["solved_ids"],[0])
+        self.assertEqual(progress["attempt_count"],2)
+        self.assertEqual(self.other.get("/api/progress").json()["attempt_count"],0)
+
     def test_public_demo_no_database(self):
         with patch.object(app,"CLOUD",cloud.Settings(True,"","","testserver")),patch("cloud.connection",side_effect=AssertionError("database touched")):
-            self.assertEqual(len(self.client.get("/api/suites").json()["suites"]),125)
+            self.assertEqual(len(self.client.get("/api/suites").json()["suites"]),320)
             r=self.client.post("/api/compare",json={"suite":0})
             self.assertEqual(r.status_code,200,r.text)
             self.assertIsNone(r.json()["run_id"])
@@ -77,8 +110,8 @@ class HostedTests(unittest.TestCase):
         self.assertEqual(self.client.put(f"/api/runs/{key}/review",json=review).status_code,200)
         self.assertEqual(self.client.get(f"/api/runs/{key}").json()["review"]["rationale"],review["rationale"])
         self.client.post("/api/problems",json=dict(name="private",prompt="return zero",cases=[["zero",[],0]]))
-        self.assertEqual(len(self.client.get("/api/suites").json()["suites"]),126)
-        self.assertEqual(len(self.other.get("/api/suites").json()["suites"]),125)
+        self.assertEqual(len(self.client.get("/api/suites").json()["suites"]),321)
+        self.assertEqual(len(self.other.get("/api/suites").json()["suites"]),320)
         token=self.client.cookies.get(cloud.COOKIE)
         self.client.post("/api/auth/logout",json={})
         self.client.cookies.set(cloud.COOKIE,token)

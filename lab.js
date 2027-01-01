@@ -5,8 +5,16 @@
     running = false,
     draft,
     loaded;
-  const fields = ["question", "testdata", "left", "right"];
+  let origin, saved;
+  $("withC").onchange = () => {
+    $("cPanel").hidden = !$("withC").checked;
+    clear();
+  };
+  const fields = ["question", "testdata", "left", "right", "third"];
   function clear() {
+    if (saved && report === saved) reset();
+    saved = null;
+    $("labStatus").textContent = "";
     last = null;
     $("output").replaceChildren();
     $("exportLab").disabled = true;
@@ -18,12 +26,21 @@
     $("testdata").value = p.cases.map((c) => JSON.stringify(c)).join("\n");
     $("left").value = p.samples[0];
     $("right").value = p.samples[1];
+    origin = p;
+    $("third").value = "";
     draft = false;
   }
   window.syncLab = (p) => {
     if (p?.samples) {
       loaded = p;
-      if (!draft && !running) fill(p);
+      if (
+        !running &&
+        (!draft || confirm("Replace your lab draft with this problem?"))
+      )
+        fill(p);
+      else
+        $("labStatus").textContent =
+          "Keeping the previous draft. Use Load selected example to switch.";
     }
   };
   if (current?.samples) window.syncLab(current);
@@ -69,7 +86,13 @@
     return {
       question: $("question").value,
       cases,
-      samples: [$("left").value, $("right").value],
+      samples: [
+        $("left").value,
+        $("right").value,
+        ...($("withC").checked && $("third").value.trim()
+          ? [$("third").value]
+          : []),
+      ],
     };
   }
   function evaluate(frame, code, cases) {
@@ -89,15 +112,17 @@
     });
   }
   $("execute").onclick = async () => {
-    if (running) return;
+    if (running || busy) return;
     clear();
     running = true;
+    busy = true;
     const out = $("output"),
       frame = node("iframe");
     frame.hidden = true;
     frame.sandbox = "allow-scripts";
     frame.src = "/runner.html";
-    const lock = [...$("lab").querySelectorAll("button,textarea")];
+    const lock = [...$("lab").querySelectorAll("button,textarea,input")];
+    lock.push($("go"), ...document.querySelectorAll("#list button"));
     lock.forEach((x) => (x.disabled = true));
     try {
       const data = read();
@@ -115,7 +140,7 @@
       );
       const summary = results.map(
         (r, i) =>
-          "AB"[i] +
+          "ABC"[i] +
           " · " +
           (r.error ||
             r.rows.filter((x) => x.pass).length +
@@ -131,7 +156,7 @@
           line.append(
             node(
               "div",
-              "AB"[k] +
+              "ABC"[k] +
                 "  " +
                 (v?.pass ? "✓ " : "✗ ") +
                 (v?.error || v?.actual || r.error || "No output"),
@@ -140,19 +165,47 @@
         });
         out.append(line);
       });
+      for (const r of results)
+        if (!r.rows && r.error === "Execution exceeded 4 seconds.")
+          r.rows = data.cases.map(() => ({ error: r.error }));
       if (results.every((x) => x.rows))
         last = { ...data, results, engine: "Pyodide 0.27.7 · self-reported" };
+      if (last && (!authState.hosted || authState.username)) {
+        const idx = config.suites.indexOf(origin);
+        const index =
+          idx >= 0 &&
+          JSON.stringify(data.cases) === JSON.stringify(origin.cases) &&
+          data.question === origin.name + " — " + origin.prompt
+            ? idx
+            : null;
+        saved = await send("/api/browser-runs", {
+          ...data,
+          index,
+          observations: results.map((r) => r.rows),
+        });
+        show(saved);
+        $("labStatus").textContent =
+          "Saved · self-reported. Human review is below the results.";
+        const jump = node("button", "Review solutions ↓");
+        jump.onclick = () => $("review").scrollIntoView();
+        out.append(jump);
+        await refresh();
+      }
     } catch (e) {
-      out.textContent = e.message;
+      if (last)
+        $("labStatus").textContent =
+          "Could not sync. Export your results. " + e.message;
+      else out.textContent = e.message;
     } finally {
       frame.remove();
       running = false;
+      busy = false;
       lock.forEach((x) => (x.disabled = false));
       $("exportLab").disabled = !last;
     }
   };
   $("exportLab").onclick = () =>
-    saveFile({ ...last, notes: $("answer").value });
+    saveFile({ ...last, review: saved?.review, notes: $("answer").value });
   function promptText() {
     if ($("aimode").value === "generate")
       return (
@@ -223,6 +276,7 @@
     }
   };
   $("lab").ontoggle = () => {
+    $("go").textContent = $("lab").open ? "Run in browser" : "▶ Run comparison";
     $("askAI").hidden = !authState?.ai;
   };
 })();
